@@ -43,7 +43,7 @@ const state = {
   aiTimer: 0, endTimer: 0, sweepHeld: false, lastFurrowAt: 0,
   endTitle: '', endLine: '', duelNames: ['Player 1', 'Player 2'],
   stats: { steals: 0, blanks: 0, hammerEnds: 0, hammerScores: 0 },
-  beatenSkips: [], foeId: 'otter', lastGrade: '',
+  beatenSkips: [], foeId: 'otter', lastGrade: '', rivalPlan: '',
 };
 
 function skip() { return SKIPS[state.skipIndex]; }
@@ -231,6 +231,7 @@ function aiDeliver() {
     if (!best || err < best.err) best = { angle, err };
   }
   say(`${plan.reason}.`);
+  state.rivalPlan = `${skip().crest} PLANS: ${plan.call.toUpperCase()}`;
   shout(plan.call.toUpperCase() + '!');
   deliver('foe', best.angle, plan.weight, plan.spin);
 }

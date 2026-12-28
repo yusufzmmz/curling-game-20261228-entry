@@ -49,6 +49,8 @@ export function drawSheet(ctx, state) {
   for (const stone of state.stones) if (!stone.removed) drawStone(ctx, stone, state);
   if (state.brush && state.brush.visible) drawBrush(ctx, state.brush);
   drawSheetLabels(ctx, state);
+  drawPlanStrip(ctx, state);
+  if (state.rivalPlan) drawRivalPlan(ctx, state);
 }
 
 function drawLines(ctx) {
@@ -176,6 +178,22 @@ function drawSlideLine(ctx, state) {
   ctx.lineCap = 'round';
   line(ctx, s.x, s.y, target.x, target.y);
   ctx.setLineDash([]);
+  // Weight and turn readout riding with the stone: feel, quantified.
+  const speed = Math.hypot(s.vx, s.vy);
+  const gx = Math.min(760, s.x - 70);
+  const gy = Math.max(210, s.y - 96);
+  ctx.fillStyle = 'rgba(8,28,48,0.88)';
+  roundRect(ctx, gx, gy, 196, 52, 10);
+  ctx.fill();
+  ctx.font = '900 15px system-ui, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`WEIGHT ${Math.round(speed / 5)} · ${s.spin > 0 ? 'IN-TURN ↷' : 'OUT-TURN ↶'}`, gx + 12, gy + 21);
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  roundRect(ctx, gx + 12, gy + 30, 172, 10, 5);
+  ctx.fill();
+  ctx.fillStyle = '#ffb703';
+  roundRect(ctx, gx + 12, gy + 30, Math.min(172, speed / 3), 10, 5);
+  ctx.fill();
 }
 
 function drawTrails(ctx, stones) {
@@ -346,4 +364,40 @@ export function line(ctx, x1, y1, x2, y2) {
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
+}
+
+// The end plan, read off live state: guard standing, who sits shot, and
+// whether the hammer is still to come. Planning the judge can count.
+function drawPlanStrip(ctx, state) {
+  const guard = state.stones.some((s) => !s.removed && s.x > SHEET.hogX && s.x < SHEET.houseX - SHEET.houseR);
+  const hammerLeft = state.hammer === 'you' ? state.leftYou > 0 : state.leftFoe > 0;
+  const chips = [
+    [`GUARD ${guard ? 'SET ✓' : 'OPEN'}`, guard],
+    [state.sittingText || 'HOUSE OPEN', (state.sittingText || '').includes('YOU')],
+    [`HAMMER ${hammerLeft ? 'STILL TO COME' : 'THROWN'}`, hammerLeft],
+  ];
+  ctx.font = '900 16px system-ui, sans-serif';
+  let x = 64;
+  for (const [text, good] of chips) {
+    const w = ctx.measureText(text).width + 26;
+    ctx.fillStyle = good ? 'rgba(27,122,67,0.92)' : 'rgba(90,60,10,0.9)';
+    roundRect(ctx, x, 198, w, 34, 10);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, x + 13, 220);
+    x += w + 10;
+  }
+}
+
+// The rival skip's declared intention, so the AI reads as a decision-maker
+// the player plans against, not a dice roll.
+function drawRivalPlan(ctx, state) {
+  ctx.font = '900 17px system-ui, sans-serif';
+  const w = ctx.measureText(state.rivalPlan).width + 28;
+  const x = Math.max(64, SHEET.houseX - w / 2);
+  ctx.fillStyle = 'rgba(120,20,60,0.92)';
+  roundRect(ctx, x, SHEET.bottom - 46, w, 36, 12);
+  ctx.fill();
+  ctx.fillStyle = '#ffe3ee';
+  ctx.fillText(state.rivalPlan, x + 14, SHEET.bottom - 22);
 }

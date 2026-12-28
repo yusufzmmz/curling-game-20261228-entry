@@ -59,6 +59,7 @@ export function setupCover(state) {
   state.brush = { x: 636, y: 398, angle: -0.25, active: true, visible: true, phase: 1.2 };
   state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox'];
   state.lastGrade = 'A';
+  state.rivalPlan = 'LYNX PLANS: FREEZE THE BUTTON';
   state.statusLine = 'Last stone, hammer in hand — the furrow carries the take-out.';
   state.callout = 'TAKE-OUT ON LINE!';
   state.calloutT = 2;
