@@ -61,6 +61,7 @@ export function setupCover(state) {
   state.callout = 'TAKE-OUT ON LINE!';
   state.calloutT = 2;
   state.sittingText = 'RIVAL SITTING 1';
+  state.callId = 'takeout';
   state.shotStone = state.stones[0];
   state.frozen = true;
 }

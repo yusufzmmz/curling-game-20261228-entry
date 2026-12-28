@@ -20,7 +20,7 @@ function drawTopBar(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 26, 42);
   ctx.font = '600 16px system-ui, sans-serif';
   ctx.fillStyle = '#bfe3f7';
-  ctx.fillText('Sweep a lane. Ride the furrow. Steal the end.', 28, 70);
+  ctx.fillText('8 skips · 12 trials · 4 modes — sweep a lane, ride the furrow', 28, 70);
   // End / hammer / score: the three numbers that must read at thumbnail size.
   const boxes = [
     [`END ${state.end} / ${state.endsTotal}`, '#ffffff'],
@@ -74,6 +74,11 @@ function drawPanel(ctx, state) {
     ctx.fillText(state.sittingText, x + 26, y + 5);
   }
   y += 42;
+  // Furrow forecast: the sheet's memory, counted where the player plans.
+  ctx.font = '800 14px system-ui, sans-serif';
+  ctx.fillStyle = '#7fd4ff';
+  ctx.fillText(`GLIDE FURROWS LAID: ${state.furrows ? state.furrows.length : 0}`, x + 18, y);
+  y += 24;
   // End-by-end scoreboard in the sport's own spirit.
   ctx.font = '800 15px system-ui, sans-serif';
   ctx.fillStyle = '#ffffff';
@@ -91,7 +96,7 @@ function drawPanel(ctx, state) {
   ctx.fillText('SHOT CALL  (keys 1-8)', x + 18, y);
   y += 10;
   for (const call of state.shotCalls) {
-    y += 23;
+    y += 21;
     const active = call.id === state.callId;
     if (active) {
       ctx.fillStyle = '#ffd23f';
