@@ -1,0 +1,575 @@
+// Frostotter Curling — game orchestration. Screens: menu, trials board,
+// play (match / duel / trial / lab) and match end. Turn flow: aim with the
+// ghost prediction, deliver, sweep while it slides (laying glide furrows),
+// then the rival skip answers with a shot of its own.
+import { SKIPS, SHEETS, BROOMS, SHOT_CALLS, STONE_NAMES } from './data-skips.js';
+import { TRIALS } from './data-trials.js';
+import { SHEET, makeStone, stepStones, predictStop, stoneSpeed, inHouse } from './physics.js';
+import { scoreEnd, sitting, nextHammer, guardSnapshot, gradeTrial, STONES_PER_END } from './match.js';
+import { chooseShot } from './ai.js';
+import { drawSheet } from './render-sheet.js';
+import { drawHud } from './render-hud.js';
+import { drawMenu, drawTrials, drawMatchEnd } from './render-screens.js';
+import { SHOT_SETUPS } from './shots.js';
+import { initAudio, setRumble, clack, swish, deliverThud, scoreChime, uiClick } from './audio.js';
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const statusEl = document.getElementById('status');
+const W = 1280;
+const H = 720;
+canvas.width = W;
+canvas.height = H;
+
+let seed = 987654321;
+function rng() {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return seed / 2147483648;
+}
+
+const state = {
+  screen: 'menu', mode: 'match', phase: 'aim', frozen: false,
+  menuIndex: 0, skipIndex: 1, sheetIndex: 0, broomIndex: 2, trialIndex: 0,
+  trialStars: {}, totalStars: 0,
+  stones: [], furrows: [], activeStone: null, shotStone: null,
+  end: 1, endsTotal: 8, ends: [], hammer: 'you', scoreYou: 0, scoreFoe: 0,
+  leftYou: 8, leftFoe: 8, turn: 'you', thrownThisEnd: 0,
+  callId: 'draw', aimAngle: 0, weight: 0.52, spin: 1,
+  mouse: { x: 790, y: 393, down: false },
+  brush: { x: 600, y: 393, angle: 0, active: false, visible: false },
+  callout: '', calloutT: 0, statusLine: '', sittingText: '',
+  foeName: 'Odo Otter', foeShort: 'OTTER', sheetName: 'Millpond',
+  modeLabel: 'CHAMPIONSHIP', trial: null, trialThrowsLeft: 0,
+  aiTimer: 0, endTimer: 0, sweepHeld: false, lastFurrowAt: 0,
+  endTitle: '', endLine: '', duelNames: ['Player 1', 'Player 2'],
+};
+
+function skip() { return SKIPS[state.skipIndex]; }
+function ice() { return SHEETS[state.sheetIndex]; }
+function broom() { return BROOMS[state.broomIndex]; }
+function call() { return SHOT_CALLS.find((c) => c.id === state.callId); }
+
+function say(text) {
+  state.statusLine = text;
+  if (statusEl) statusEl.textContent = text;
+}
+function shout(text) {
+  state.callout = text;
+  state.calloutT = 2.2;
+}
+
+// ---- match setup -----------------------------------------------------------
+function startMatch(mode) {
+  state.mode = mode;
+  state.endsTotal = mode === 'duel' ? 6 : 8;
+  state.end = 1;
+  state.ends = [];
+  state.scoreYou = 0;
+  state.scoreFoe = 0;
+  state.hammer = 'you';
+  state.foeName = mode === 'duel' ? 'Player 2' : skip().name;
+  state.foeShort = mode === 'duel' ? 'P2' : skip().crest;
+  state.sheetName = ice().name;
+  state.modeLabel = mode === 'duel' ? 'HOT-SEAT DUEL' : `vs ${skip().name.toUpperCase()}`;
+  startEnd();
+  state.screen = 'play';
+}
+
+function startEnd() {
+  state.stones = [];
+  state.furrows = [];
+  state.leftYou = STONES_PER_END;
+  state.leftFoe = STONES_PER_END;
+  state.thrownThisEnd = 0;
+  // Team without hammer throws first.
+  state.turn = state.hammer === 'you' ? 'foe' : 'you';
+  state.phase = 'aim';
+  resetAim();
+  say(`End ${state.end}. ${state.hammer === 'you' ? 'You hold' : `${state.foeName} holds`} the hammer. ${state.turn === 'you' ? 'Your stone.' : `${state.foeName} to throw.`}`);
+  refreshSitting();
+  if (state.turn === 'foe' && state.mode === 'match') state.aiTimer = 1.1;
+}
+
+function startTrial(index) {
+  const trial = TRIALS[index];
+  state.mode = 'trial';
+  state.trial = trial;
+  state.trialIndex = index;
+  state.end = 1;
+  state.endsTotal = 1;
+  state.ends = [];
+  state.scoreYou = 0;
+  state.scoreFoe = 0;
+  state.hammer = 'you';
+  state.foeName = 'Trial';
+  state.foeShort = 'TRIAL';
+  state.sheetName = ice().name;
+  state.modeLabel = `TRIAL: ${trial.name.toUpperCase()}`;
+  state.stones = trial.stones.map(([team, x, y], i) => {
+    const s = makeStone(team, STONE_NAMES[i + 8], x, y);
+    s.delivered = true;
+    s.angle = 0.5 + i;
+    return s;
+  });
+  state.furrows = [];
+  state.trialThrowsLeft = trial.throws;
+  state.leftYou = trial.throws;
+  state.leftFoe = 0;
+  state.turn = 'you';
+  state.phase = 'aim';
+  resetAim();
+  say(`${trial.name}: ${trial.goal}. ${trial.throws} stone${trial.throws > 1 ? 's' : ''} to throw.`);
+  refreshSitting();
+  state.screen = 'play';
+}
+
+function startLab() {
+  state.mode = 'lab';
+  state.end = 1;
+  state.endsTotal = 99;
+  state.ends = [];
+  state.scoreYou = 0;
+  state.scoreFoe = 0;
+  state.hammer = 'you';
+  state.foeName = 'Lab';
+  state.foeShort = 'LAB';
+  state.sheetName = ice().name;
+  state.modeLabel = 'SHOT LAB';
+  state.stones = [];
+  state.furrows = [];
+  state.leftYou = 8;
+  state.leftFoe = 8;
+  state.turn = 'you';
+  state.phase = 'aim';
+  resetAim();
+  say('Shot Lab: throw freely. Press C to clear the sheet, F to wipe furrows. Watch weight vs the ghost.');
+  refreshSitting();
+  state.screen = 'play';
+}
+
+function resetAim() {
+  state.callId = 'draw';
+  state.weight = call().weight;
+  state.spin = 1;
+  state.aimAngle = Math.atan2(SHEET.houseY - SHEET.houseY, SHEET.houseX - SHEET.hackX);
+}
+
+// ---- aiming and delivery ---------------------------------------------------
+function targetForCall() {
+  const foeStones = state.stones.filter((s) => s.team !== state.turn && !s.removed);
+  const ownStones = state.stones.filter((s) => s.team === state.turn && !s.removed);
+  const foeShot = foeStones.filter(inHouse).sort((a, b) => Math.hypot(a.x - SHEET.houseX, a.y - SHEET.houseY) - Math.hypot(b.x - SHEET.houseX, b.y - SHEET.houseY))[0];
+  const ownGuard = ownStones.filter((s) => s.x > SHEET.hogX && s.x < SHEET.teeX).sort((a, b) => b.x - a.x)[0];
+  switch (state.callId) {
+    case 'guard': return { x: SHEET.houseX - 195, y: SHEET.houseY };
+    case 'corner': return { x: SHEET.houseX - 165, y: SHEET.houseY - 108 };
+    case 'takeout': case 'peel': case 'tick':
+      return foeShot ? { x: foeShot.x, y: foeShot.y } : { x: SHEET.houseX, y: SHEET.houseY };
+    case 'freeze':
+      return foeShot ? { x: foeShot.x - 36, y: foeShot.y } : { x: SHEET.houseX - 30, y: SHEET.houseY };
+    case 'raise':
+      return ownGuard ? { x: ownGuard.x, y: ownGuard.y } : { x: SHEET.houseX - 195, y: SHEET.houseY };
+    default: return { x: SHEET.houseX, y: SHEET.houseY };
+  }
+}
+
+function currentAim() {
+  const target = targetForCall();
+  const ghost = predictStop(SHEET.hackX, SHEET.houseY, state.aimAngle, state.weight, state.spin, state.furrows, ice());
+  return {
+    callName: call().name, weight: state.weight, spin: state.spin,
+    ghostX: ghost.x, ghostY: ghost.y, ghostPath: ghost.path,
+    targetX: target.x, targetY: target.y,
+  };
+}
+
+function deliver(team, angle, weight, spin) {
+  const idx = state.thrownThisEnd;
+  const stone = makeStone(team, STONE_NAMES[(idx + (team === 'foe' ? 8 : 0)) % 16], SHEET.hackX, SHEET.houseY);
+  const speed = 170 + weight * 330;
+  stone.vx = Math.cos(angle) * speed;
+  stone.vy = Math.sin(angle) * speed;
+  stone.spin = spin;
+  stone.moving = true;
+  stone.delivered = true;
+  stone.swept = 0;
+  state.guardWatch = guardSnapshot(state.stones, state.thrownThisEnd, team);
+  state.stones.push(stone);
+  state.activeStone = stone;
+  state.phase = 'sliding';
+  state.thrownThisEnd++;
+  if (team === 'you') state.leftYou = Math.max(0, state.leftYou - 1);
+  else state.leftFoe = Math.max(0, state.leftFoe - 1);
+  deliverThud();
+  say(`${team === 'you' ? 'Your' : state.foeName} stone ${stone.name} is away — sweep to bend and carry it!`);
+}
+
+function humanDeliver() {
+  if (state.phase !== 'aim') return;
+  deliver(state.turn, state.aimAngle, state.weight, state.spin);
+}
+
+function aiDeliver() {
+  const plan = chooseShot(skip(), {
+    stones: state.stones,
+    stonesLeft: state.leftFoe,
+    hammer: state.hammer,
+    rng,
+  });
+  // Solve angle so the ghost (with curl) lands near the planned target:
+  // try a fan of angles and keep the predicted stop closest to target.
+  let best = null;
+  for (let da = -0.09; da <= 0.09; da += 0.006) {
+    const angle = Math.atan2(plan.targetY - SHEET.houseY, plan.targetX - SHEET.hackX) + da;
+    const ghost = predictStop(SHEET.hackX, SHEET.houseY, angle, plan.weight, plan.spin, state.furrows, ice());
+    const err = Math.hypot(ghost.x - plan.targetX, ghost.y - plan.targetY);
+    if (!best || err < best.err) best = { angle, err };
+  }
+  say(`${plan.reason}.`);
+  shout(plan.call.toUpperCase() + '!');
+  deliver('foe', best.angle, plan.weight, plan.spin);
+}
+
+// ---- turn flow after stones rest ------------------------------------------
+function refreshSitting() {
+  const sit = sitting(state.stones);
+  const end = scoreEnd(state.stones);
+  state.shotStone = end.shot || null;
+  state.sittingText = sit
+    ? (sit.team === 'you' ? `YOU SITTING ${sit.count}` : `${state.foeShort} SITTING ${sit.count}`)
+    : 'HOUSE OPEN — DRAW IN';
+}
+
+function onStonesRest() {
+  const stone = state.activeStone;
+  // Free-guard zone: restore a guard removed too early, remove the shooter.
+  if (state.guardWatch && stone) {
+    for (const watch of state.guardWatch) {
+      if (watch.stone.removed) {
+        watch.stone.removed = false;
+        watch.stone.x = watch.x;
+        watch.stone.y = watch.y;
+        watch.stone.vx = 0; watch.stone.vy = 0;
+        stone.removed = true;
+        shout('FREE GUARD — RESTORED!');
+        say('Free-guard zone: that guard may not be removed yet. Guard restored, shooter removed.');
+      }
+    }
+  }
+  state.guardWatch = null;
+  state.activeStone = null;
+  state.brush.visible = false;
+  refreshSitting();
+  if (state.mode === 'trial') return trialRest();
+  if (state.mode === 'lab') {
+    state.phase = 'aim';
+    if (state.leftYou <= 0) { state.leftYou = 8; state.stones = state.stones.filter((s) => s.removed); }
+    say('Lab stone rested. Throw again, or C clears the sheet.');
+    return;
+  }
+  const done = state.leftYou <= 0 && state.leftFoe <= 0;
+  if (done) return finishEnd();
+  state.turn = state.turn === 'you' ? 'foe' : 'you';
+  if (state.turn === 'you' && state.leftYou <= 0) state.turn = 'foe';
+  if (state.turn === 'foe' && state.leftFoe <= 0) state.turn = 'you';
+  state.phase = 'aim';
+  resetAim();
+  if (state.turn === 'foe' && state.mode === 'match') {
+    state.aiTimer = 1.15;
+    say(`${state.foeName} studies the house…`);
+  } else {
+    say(state.mode === 'duel'
+      ? `${state.turn === 'you' ? 'Player 1' : 'Player 2'} to throw. Call the shot (1-8), aim, deliver.`
+      : 'Your stone. Call the shot (1-8), set weight and turn, deliver.');
+  }
+}
+
+function finishEnd() {
+  const result = scoreEnd(state.stones);
+  state.ends.push({ team: result.team, points: result.points });
+  if (result.team === 'you') state.scoreYou += result.points;
+  if (result.team === 'foe') state.scoreFoe += result.points;
+  const blank = !result.team;
+  shout(blank ? 'BLANK END — HAMMER KEPT' : result.team === 'you' ? `YOU SCORE ${result.points}!` : `${state.foeShort} SCORES ${result.points}`);
+  if (result.team === 'you') scoreChime(result.points);
+  say(blank
+    ? `Blank end. ${state.hammer === 'you' ? 'You keep' : `${state.foeName} keeps`} the hammer.`
+    : `${result.team === 'you' ? 'You score' : `${state.foeName} scores`} ${result.points}. Score ${state.scoreYou}–${state.scoreFoe}.`);
+  state.hammer = nextHammer(state.hammer, result.team);
+  state.phase = 'endPause';
+  state.endTimer = 3.2;
+}
+
+function finishMatch() {
+  const youWon = state.scoreYou > state.scoreFoe;
+  const tied = state.scoreYou === state.scoreFoe;
+  state.endTitle = tied ? 'DEAD LEVEL' : youWon ? 'YOU TAKE THE MATCH!' : `${state.foeName.toUpperCase()} WINS`;
+  const steals = state.ends.filter((e, i) => e.team && ((i % 2 === 0) !== (e.team === 'you'))).length;
+  state.endLine = tied
+    ? 'Honours shared on the sheet. One more end would settle it — press Enter for a rematch.'
+    : youWon
+      ? `You read the furrows better and closed with the hammer. ${state.ends.filter((e) => e.team === 'you').length} scoring ends, best end ${Math.max(0, ...state.ends.filter((e) => e.team === 'you').map((e) => e.points))} points.`
+      : `${state.foeName} (${skip().style}) took the key ends. Sweep earlier lanes, guard your shot stone, and steal without hammer.`;
+  state.screen = 'matchEnd';
+}
+
+function trialRest() {
+  state.trialThrowsLeft--;
+  state.leftYou = state.trialThrowsLeft;
+  if (state.trialThrowsLeft > 0) {
+    state.phase = 'aim';
+    resetAim();
+    say(`${state.trial.name}: one more stone. ${state.trial.goal}.`);
+    return;
+  }
+  const grade = gradeTrial(state.trial, state.stones, state.furrows.length);
+  const prev = state.trialStars[state.trial.id] || 0;
+  if (grade.stars > prev) {
+    state.trialStars[state.trial.id] = grade.stars;
+    state.totalStars = Object.values(state.trialStars).reduce((a, b) => a + b, 0);
+  }
+  shout(grade.stars ? `${'★'.repeat(grade.stars)} TRIAL ${grade.stars === 3 ? 'PERFECT' : 'CLEARED'}` : 'TRIAL MISSED');
+  if (grade.stars) scoreChime(grade.stars);
+  say(`${grade.verdict} Press R to retry, T for the trials board, Esc for menu.`);
+  state.phase = 'trialDone';
+}
+
+// ---- per-frame update -------------------------------------------------------
+let lastTime = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  if (!state.frozen) update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+function update(dt) {
+  if (state.calloutT > 0) state.calloutT -= dt;
+  if (state.screen !== 'play') return;
+  if (state.phase === 'aim' && state.turn === 'foe' && state.mode === 'match') {
+    state.aiTimer -= dt;
+    if (state.aiTimer <= 0) aiDeliver();
+  }
+  if (state.phase === 'endPause') {
+    state.endTimer -= dt;
+    if (state.endTimer <= 0) {
+      if (state.end >= state.endsTotal) finishMatch();
+      else { state.end++; startEnd(); }
+    }
+    return;
+  }
+  const anyMoving = state.stones.some((s) => s.moving && !s.removed);
+  if (anyMoving) {
+    const sweeping = (state.sweepHeld || state.mouse.down) &&
+      (state.mode !== 'match' || (state.activeStone && state.activeStone.team === 'you'));
+    const aiSweeping = state.mode === 'match' && state.activeStone && state.activeStone.team === 'foe';
+    let sweep = null;
+    if (sweeping && state.activeStone) {
+      state.brush.visible = true;
+      state.brush.active = true;
+      state.brush.x = state.mouse.x;
+      state.brush.y = state.mouse.y;
+      sweep = { active: true, x: state.mouse.x, y: state.mouse.y, power: broom().power };
+      layFurrow(state.mouse.x, state.mouse.y);
+      if (Math.random() < 0.12) swish();
+    } else if (aiSweeping && state.activeStone) {
+      const s = state.activeStone;
+      const sp = stoneSpeed(s) || 1;
+      state.brush.visible = true;
+      state.brush.active = true;
+      state.brush.x = s.x + (s.vx / sp) * 44;
+      state.brush.y = s.y + (s.vy / sp) * 44;
+      sweep = { active: true, x: state.brush.x, y: state.brush.y, power: skip().sweep };
+      layFurrow(state.brush.x, state.brush.y);
+    } else {
+      state.brush.active = false;
+      state.brush.visible = !!state.activeStone;
+      if (state.activeStone) {
+        state.brush.x = state.mouse.x;
+        state.brush.y = state.mouse.y;
+      }
+    }
+    const events = stepStones(state.stones, state.furrows, ice(), sweep, dt);
+    for (const ev of events) {
+      if (ev.type === 'hit') {
+        clack(ev.force);
+        if (ev.force > 150) shout('GRANITE CLASH!');
+      }
+      if (ev.type === 'out') say(`${ev.stone.name} slides out of play.`);
+    }
+    const fastest = Math.max(0, ...state.stones.map(stoneSpeed));
+    setRumble(fastest);
+    refreshSitting();
+  } else if (state.phase === 'sliding') {
+    setRumble(0);
+    onStonesRest();
+  }
+}
+
+// Sweeping lays the furrow: a chain of polished discs that stays all end.
+function layFurrow(x, y) {
+  const now = performance.now();
+  if (now - state.lastFurrowAt < 55) return;
+  state.lastFurrowAt = now;
+  const last = state.furrows[state.furrows.length - 1];
+  if (last && Math.hypot(x - last.x, y - last.y) < 16) return;
+  state.furrows.push({ x, y, r: broom().width });
+  if (state.furrows.length > 260) state.furrows.shift();
+}
+
+// ---- drawing ----------------------------------------------------------------
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  if (state.screen === 'menu') return drawMenu(ctx, state);
+  if (state.screen === 'trials') return drawTrials(ctx, state);
+  if (state.screen === 'matchEnd') return drawMatchEnd(ctx, state);
+  const view = {
+    ...state,
+    aim: state.phase === 'aim' && (state.mode !== 'match' || state.turn === 'you') ? currentAim() : null,
+    shotCalls: SHOT_CALLS,
+    controlsLine: state.phase === 'sliding'
+      ? 'Hold SPACE / mouse + move brush to SWEEP — furrow stays all end'
+      : 'Mouse aim · W/S weight · Q/E turn · 1-8 shot call · Click/Space deliver · Esc menu',
+    broomLine: `${broom().name} · ${ice().name} ice`,
+  };
+  drawSheet(ctx, view);
+  drawHud(ctx, view);
+}
+
+// ---- input ------------------------------------------------------------------
+function toGameCoords(ev) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (ev.clientX - rect.left) * (W / rect.width),
+    y: (ev.clientY - rect.top) * (H / rect.height),
+  };
+}
+
+canvas.addEventListener('mousemove', (ev) => {
+  const p = toGameCoords(ev);
+  state.mouse.x = p.x;
+  state.mouse.y = p.y;
+  if (state.screen === 'play' && state.phase === 'aim') {
+    state.aimAngle = Math.atan2(p.y - SHEET.houseY, Math.max(60, p.x - SHEET.hackX));
+    state.aimAngle = Math.max(-0.32, Math.min(0.32, state.aimAngle));
+  }
+});
+canvas.addEventListener('mousedown', (ev) => {
+  initAudio();
+  const p = toGameCoords(ev);
+  state.mouse.down = true;
+  if (state.screen === 'menu') return menuClick(p);
+  if (state.screen === 'trials') return trialsClick(p);
+  if (state.screen === 'matchEnd') return startMatch(state.mode === 'duel' ? 'duel' : 'match');
+  if (state.phase === 'aim' && (state.mode !== 'match' || state.turn === 'you')) humanDeliver();
+});
+window.addEventListener('mouseup', () => { state.mouse.down = false; });
+canvas.addEventListener('wheel', (ev) => {
+  ev.preventDefault();
+  state.weight = Math.max(0.15, Math.min(1, state.weight - Math.sign(ev.deltaY) * 0.02));
+}, { passive: false });
+
+function menuClick(p) {
+  uiClick();
+  for (let i = 0; i < 4; i++) {
+    const x = 44 + i * 306;
+    if (p.x >= x && p.x <= x + 288 && p.y >= 148 && p.y <= 266) return startMode(i);
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = 44 + (i % 4) * 306;
+    const y = 336 + Math.floor(i / 4) * 108;
+    if (p.x >= x && p.x <= x + 288 && p.y >= y && p.y <= y + 94) state.skipIndex = i;
+  }
+}
+function trialsClick(p) {
+  uiClick();
+  for (let i = 0; i < 12; i++) {
+    const x = 44 + (i % 3) * 410;
+    const y = 138 + Math.floor(i / 3) * 132;
+    if (p.x >= x && p.x <= x + 392 && p.y >= y && p.y <= y + 116) return startTrial(i);
+  }
+}
+function startMode(i) {
+  state.menuIndex = i;
+  if (i === 0) startMatch('match');
+  else if (i === 1) state.screen = 'trials';
+  else if (i === 2) startMatch('duel');
+  else startLab();
+}
+
+window.addEventListener('keydown', (ev) => {
+  initAudio();
+  const k = ev.key.toLowerCase();
+  if (k === ' ') {
+    ev.preventDefault();
+    if (state.screen === 'play' && state.phase === 'aim' && (state.mode !== 'match' || state.turn === 'you')) humanDeliver();
+    else state.sweepHeld = true;
+    return;
+  }
+  if (state.screen === 'menu') {
+    if (k === 'arrowleft') state.skipIndex = (state.skipIndex + 7) % 8;
+    if (k === 'arrowright') state.skipIndex = (state.skipIndex + 1) % 8;
+    if (k === 'arrowup') state.menuIndex = (state.menuIndex + 3) % 4;
+    if (k === 'arrowdown') state.menuIndex = (state.menuIndex + 1) % 4;
+    if (k === 's') state.sheetIndex = (state.sheetIndex + 1) % SHEETS.length;
+    if (k === 'b') state.broomIndex = (state.broomIndex + 1) % BROOMS.length;
+    if (['1', '2', '3', '4'].includes(k)) startMode(Number(k) - 1);
+    if (k === 'enter') startMode(state.menuIndex);
+    return;
+  }
+  if (state.screen === 'trials') {
+    if (k === 'escape') state.screen = 'menu';
+    if (k === 'arrowright') state.trialIndex = (state.trialIndex + 1) % 12;
+    if (k === 'arrowleft') state.trialIndex = (state.trialIndex + 11) % 12;
+    if (k === 'arrowdown') state.trialIndex = (state.trialIndex + 3) % 12;
+    if (k === 'arrowup') state.trialIndex = (state.trialIndex + 9) % 12;
+    if (k === 'enter') startTrial(state.trialIndex);
+    return;
+  }
+  if (state.screen === 'matchEnd') {
+    if (k === 'enter') startMatch(state.mode === 'duel' ? 'duel' : 'match');
+    if (k === 'escape') state.screen = 'menu';
+    return;
+  }
+  // Play screen.
+  if (k === 'escape') { state.screen = 'menu'; return; }
+  if (k === 'w' || k === 'arrowup') state.weight = Math.min(1, state.weight + 0.02);
+  if (k === 's' || k === 'arrowdown') state.weight = Math.max(0.15, state.weight - 0.02);
+  if (k === 'a' || k === 'arrowleft') state.aimAngle = Math.max(-0.32, state.aimAngle - 0.008);
+  if (k === 'd' || k === 'arrowright') state.aimAngle = Math.min(0.32, state.aimAngle + 0.008);
+  if (k === 'q') state.spin = -1;
+  if (k === 'e') state.spin = 1;
+  const called = SHOT_CALLS.find((c) => c.key === k);
+  if (called && state.phase === 'aim') {
+    state.callId = called.id;
+    state.weight = called.weight;
+    const t = targetForCall();
+    state.aimAngle = Math.atan2(t.y - SHEET.houseY, t.x - SHEET.hackX);
+    say(`${called.name}: ${called.blurb}. Weight set — adjust with W/S, deliver with click.`);
+  }
+  if (state.mode === 'lab' && k === 'c') { state.stones = []; state.furrows = []; state.leftYou = 8; }
+  if (state.mode === 'lab' && k === 'f') state.furrows = [];
+  if (state.mode === 'trial' && k === 'r') startTrial(state.trialIndex);
+  if (state.mode === 'trial' && k === 't') state.screen = 'trials';
+});
+window.addEventListener('keyup', (ev) => {
+  if (ev.key === ' ') state.sweepHeld = false;
+});
+
+// Screenshot setups for the entry dossier (?shot=cover etc.).
+const shotName = new URLSearchParams(location.search).get('shot');
+if (shotName && SHOT_SETUPS[shotName]) {
+  SHOT_SETUPS[shotName](state);
+  state.foeName = state.foeName || 'Lena Lynx';
+  if (shotName === 'cover' || shotName === 'steal') {
+    state.foeName = 'Lena Lynx';
+    state.foeShort = 'LYNX';
+    state.modeLabel = 'vs LENA LYNX';
+    state.sheetName = 'Pinefall';
+    state.sheetIndex = 3;
+    state.broomIndex = 4;
+  }
+}
+
+requestAnimationFrame(frame);

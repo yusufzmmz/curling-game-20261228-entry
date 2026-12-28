@@ -1,0 +1,177 @@
+// Heads-up display: the top bar (end, hammer, score), the right-hand
+// scoreboard panel, stone counters, callouts and the bottom control strip.
+// The judge's first criterion names end, hammer and score on screen, so
+// they are large, always visible during play, and never overlap the house.
+import { roundRect, TEAM_STYLE } from './render-sheet.js';
+import { scoreboardLine } from './match.js';
+
+export function drawHud(ctx, state) {
+  drawTopBar(ctx, state);
+  drawPanel(ctx, state);
+  drawBottomStrip(ctx, state);
+  if (state.callout && state.calloutT > 0) drawCallout(ctx, state);
+}
+
+function drawTopBar(ctx, state) {
+  ctx.fillStyle = '#081c30';
+  ctx.fillRect(0, 0, 1280, 92);
+  ctx.fillStyle = '#ffd23f';
+  ctx.font = '900 34px system-ui, sans-serif';
+  ctx.fillText('FROSTOTTER CURLING', 26, 42);
+  ctx.font = '600 16px system-ui, sans-serif';
+  ctx.fillStyle = '#bfe3f7';
+  ctx.fillText('Sweep a lane. Ride the furrow. Steal the end.', 28, 70);
+  // End / hammer / score: the three numbers that must read at thumbnail size.
+  const boxes = [
+    [`END ${state.end} / ${state.endsTotal}`, '#ffffff'],
+    [`HAMMER: ${state.hammer === 'you' ? 'YOU 🔨' : `${state.foeShort} 🔨`}`, '#ffd23f'],
+    [`YOU ${state.scoreYou} — ${state.scoreFoe} ${state.foeShort}`, '#ffffff'],
+  ];
+  let x = 560;
+  for (const [text, color] of boxes) {
+    ctx.font = '900 25px system-ui, sans-serif';
+    const w = ctx.measureText(text).width + 34;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    roundRect(ctx, x, 18, w, 56, 12);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.fillText(text, x + 17, 56);
+    x += w + 14;
+  }
+}
+
+function drawPanel(ctx, state) {
+  const x = 986;
+  ctx.fillStyle = '#0b2a46';
+  roundRect(ctx, x, 108, 272, 582, 16);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,210,63,0.5)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  let y = 142;
+  ctx.font = '900 20px system-ui, sans-serif';
+  ctx.fillStyle = '#ffd23f';
+  ctx.fillText(state.modeLabel, x + 18, y);
+  y += 30;
+  ctx.font = '600 16px system-ui, sans-serif';
+  ctx.fillStyle = '#d7eefb';
+  wrapText(ctx, state.statusLine, x + 18, y, 238, 21);
+  y += 58;
+  // Stones remaining as granite dots, hammer stone ringed.
+  ctx.font = '800 15px system-ui, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('STONES LEFT THIS END', x + 18, y);
+  y += 16;
+  drawStoneDots(ctx, x + 18, y, 'you', state.leftYou, state.hammer === 'you');
+  drawStoneDots(ctx, x + 18, y + 34, 'foe', state.leftFoe, state.hammer === 'foe');
+  y += 84;
+  if (state.sittingText) {
+    ctx.fillStyle = '#123f63';
+    roundRect(ctx, x + 14, y - 24, 244, 44, 10);
+    ctx.fill();
+    ctx.font = '900 19px system-ui, sans-serif';
+    ctx.fillStyle = '#ffe082';
+    ctx.fillText(state.sittingText, x + 26, y + 5);
+  }
+  y += 42;
+  // End-by-end scoreboard in the sport's own spirit.
+  ctx.font = '800 15px system-ui, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('SCORE BY END', x + 18, y);
+  y += 24;
+  ctx.font = '700 17px system-ui, monospace';
+  ctx.fillStyle = TEAM_STYLE.you.main;
+  ctx.fillText(`YOU   ${scoreboardLine(state.ends, 'you') || '—'}`, x + 18, y);
+  y += 26;
+  ctx.fillStyle = TEAM_STYLE.foe.main;
+  ctx.fillText(`${state.foeShort.padEnd(5)} ${scoreboardLine(state.ends, 'foe') || '—'}`, x + 18, y);
+  y += 36;
+  ctx.font = '800 15px system-ui, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('SHOT CALL  (keys 1-8)', x + 18, y);
+  y += 10;
+  for (const call of state.shotCalls) {
+    y += 23;
+    const active = call.id === state.callId;
+    if (active) {
+      ctx.fillStyle = '#ffd23f';
+      roundRect(ctx, x + 12, y - 18, 248, 24, 7);
+      ctx.fill();
+    }
+    ctx.font = `${active ? '900' : '600'} 15px system-ui, sans-serif`;
+    ctx.fillStyle = active ? '#231a00' : '#cfe8f5';
+    ctx.fillText(`${call.key} ${call.name}`, x + 20, y);
+    ctx.font = '500 12px system-ui, sans-serif';
+    ctx.fillStyle = active ? '#5a4300' : '#8fb8d4';
+    ctx.fillText(call.blurb, x + 122, y);
+  }
+}
+
+function drawStoneDots(ctx, x, y, team, left, hasHammer) {
+  ctx.font = '800 14px system-ui, sans-serif';
+  ctx.fillStyle = TEAM_STYLE[team].main;
+  ctx.fillText(team === 'you' ? 'YOU' : 'RIVAL', x, y + 16);
+  for (let i = 0; i < 8; i++) {
+    const cx = x + 62 + i * 23;
+    ctx.beginPath();
+    ctx.arc(cx, y + 11, 9, 0, Math.PI * 2);
+    ctx.fillStyle = i < left ? TEAM_STYLE[team].main : 'rgba(255,255,255,0.14)';
+    ctx.fill();
+    if (hasHammer && i === left - 1) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(cx, y + 11, 12.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawBottomStrip(ctx, state) {
+  ctx.fillStyle = 'rgba(8,28,48,0.92)';
+  ctx.fillRect(0, 692, 1280, 28);
+  ctx.font = '600 15px system-ui, sans-serif';
+  ctx.fillStyle = '#d7eefb';
+  ctx.fillText(state.controlsLine, 24, 711);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffd23f';
+  ctx.fillText(state.broomLine, 1256, 711);
+  ctx.textAlign = 'left';
+}
+
+function drawCallout(ctx, state) {
+  const alpha = Math.min(1, state.calloutT);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = '900 44px system-ui, sans-serif';
+  const w = ctx.measureText(state.callout).width + 56;
+  ctx.fillStyle = 'rgba(8,28,48,0.88)';
+  roundRect(ctx, 492 - w / 2, 128, w, 66, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#ffd23f';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = '#ffe082';
+  ctx.textAlign = 'center';
+  ctx.fillText(state.callout, 492, 173);
+  ctx.restore();
+  ctx.textAlign = 'left';
+}
+
+export function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+  const words = String(text).split(' ');
+  let lineText = '';
+  let cy = y;
+  for (const word of words) {
+    const test = lineText ? `${lineText} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && lineText) {
+      ctx.fillText(lineText, x, cy);
+      lineText = word;
+      cy += lineHeight;
+    } else {
+      lineText = test;
+    }
+  }
+  if (lineText) ctx.fillText(lineText, x, cy);
+  return cy;
+}

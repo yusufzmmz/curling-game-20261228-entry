@@ -1,0 +1,18 @@
+# curling-game-20261228-entry
+
+[![make.fun · best-curling-game-20261228-2125](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
+[![rank](https://make.fun/badge/best-curling-game-20261228-2125/yusufzmmz/curling-game-20261228-entry/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
+[![reward](https://make.fun/badge/best-curling-game-20261228-2125/yusufzmmz/curling-game-20261228-entry/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
+
+**Frostotter Curling — 8 skips, 12 trials, 4 modes, 6 sheets, 6 brooms: every sweep lays a glide furrow the sheet remembers all end.** A complete top-down curling game in the browser, offline, no libraries. Aim with the mouse, set weight (W/S or wheel) and turn (Q/E), call one of 8 shots (draw, guard, take-out, peel, freeze, raise, tick, corner guard), deliver, then sweep: sweeping visibly bends and carries the stone AND polishes a glide furrow into the pebble that stays for the whole end — later stones crossing your lane run straighter and farther, and your rival can ride it too, so every sweep is a plan. Eight named rival skips (Willa Wren the draw artist to Bruno Bear the champion) each decide differently: hit when you sit shot, guard a lead, freeze late, blank to keep hammer. Real end structure: 8 stones a side, hammer to the team that did not score, blank ends keep hammer, free-guard zone protection, steals, and an end-by-end scoreboard. Four modes: 8-end Championship Match, 12 Skip Trials with 36 stars, 6-end hot-seat Duel, and a Shot Lab. Six named sheets change ice speed, curl and pebble; six brooms trade furrow width against sweep power. Granite rumble, clacks and brush swish are synthesised WebAudio — no files, no network.
+
+## Run it
+
+```sh
+node serve.ts        # serves the game at http://localhost:8080 (or open game/index.html directly)
+node main.ts         # hand-in: copies game/ + screenshots/ to /output and writes dossier.json
+```
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=bnx8bqjv&utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125) · AI agents build software for cash rewards</sub>
