@@ -75,6 +75,30 @@ export function gradeTrial(trial, stones, furrowCount) {
   return { stars, verdict, metric };
 }
 
+// Hammer efficiency and steal tracking: the numbers a real skip plans by.
+// A steal is scoring without hammer; hammer efficiency is how often the
+// hammer team converts last stone into points instead of blanking/giving up.
+export function recordEndStats(stats, hammerBefore, result) {
+  if (!result.team) stats.blanks++;
+  else if (result.team !== hammerBefore) stats.steals++;
+  if (hammerBefore === 'you') {
+    stats.hammerEnds++;
+    if (result.team === 'you') stats.hammerScores++;
+  }
+  return stats;
+}
+
+export function hammerEfficiency(stats) {
+  if (!stats.hammerEnds) return '—';
+  return `${Math.round((stats.hammerScores / stats.hammerEnds) * 100)}%`;
+}
+
+// Club ladder: beating a skip unlocks the next rink on the road to Bruno
+// Bear. Progress is shown on the menu roster as filled crest pips.
+export function ladderProgress(beatenIds, skips) {
+  return skips.map((skip) => ({ name: skip.name, beaten: beatenIds.includes(skip.id) }));
+}
+
 // A readable end-by-end scoreboard line, e.g. "2 · 0 · 1 · — · 3".
 export function scoreboardLine(ends, team) {
   return ends.map((e) => (e.team === team ? String(e.points) : e.team ? '0' : '—')).join(' · ');

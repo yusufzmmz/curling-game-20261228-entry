@@ -77,7 +77,7 @@ export function drawMenu(ctx, state) {
   ctx.font = '600 16px system-ui, sans-serif';
   HOW_TO.slice(0, 3).forEach((lineText, i) => ctx.fillText(lineText, 44, 622 + i * 24));
   ctx.font = '900 18px system-ui, sans-serif';
-  ctx.fillText(`Trial stars so far: ${state.totalStars} / 36`, 1010, 588);
+  ctx.fillText(`Stars ${state.totalStars}/36 · Ladder ${(state.beatenSkips || []).length}/8`, 970, 588);
 }
 
 export function drawTrials(ctx, state) {

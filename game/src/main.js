@@ -5,7 +5,7 @@
 import { SKIPS, SHEETS, BROOMS, SHOT_CALLS, STONE_NAMES } from './data-skips.js';
 import { TRIALS } from './data-trials.js';
 import { SHEET, makeStone, stepStones, predictStop, stoneSpeed, inHouse } from './physics.js';
-import { scoreEnd, sitting, nextHammer, guardSnapshot, gradeTrial, STONES_PER_END } from './match.js';
+import { scoreEnd, sitting, nextHammer, guardSnapshot, gradeTrial, recordEndStats, hammerEfficiency, ladderProgress, STONES_PER_END } from './match.js';
 import { chooseShot } from './ai.js';
 import { drawSheet } from './render-sheet.js';
 import { drawHud } from './render-hud.js';
@@ -42,6 +42,8 @@ const state = {
   modeLabel: 'CHAMPIONSHIP', trial: null, trialThrowsLeft: 0,
   aiTimer: 0, endTimer: 0, sweepHeld: false, lastFurrowAt: 0,
   endTitle: '', endLine: '', duelNames: ['Player 1', 'Player 2'],
+  stats: { steals: 0, blanks: 0, hammerEnds: 0, hammerScores: 0 },
+  beatenSkips: [],
 };
 
 function skip() { return SKIPS[state.skipIndex]; }
@@ -66,6 +68,7 @@ function startMatch(mode) {
   state.ends = [];
   state.scoreYou = 0;
   state.scoreFoe = 0;
+  state.stats = { steals: 0, blanks: 0, hammerEnds: 0, hammerScores: 0 };
   state.hammer = 'you';
   state.foeName = mode === 'duel' ? 'Player 2' : skip().name;
   state.foeShort = mode === 'duel' ? 'P2' : skip().crest;
@@ -295,6 +298,7 @@ function finishEnd() {
   say(blank
     ? `Blank end. ${state.hammer === 'you' ? 'You keep' : `${state.foeName} keeps`} the hammer.`
     : `${result.team === 'you' ? 'You score' : `${state.foeName} scores`} ${result.points}. Score ${state.scoreYou}–${state.scoreFoe}.`);
+  recordEndStats(state.stats, state.hammer, result);
   state.hammer = nextHammer(state.hammer, result.team);
   state.phase = 'endPause';
   state.endTimer = 3.2;
@@ -304,11 +308,14 @@ function finishMatch() {
   const youWon = state.scoreYou > state.scoreFoe;
   const tied = state.scoreYou === state.scoreFoe;
   state.endTitle = tied ? 'DEAD LEVEL' : youWon ? 'YOU TAKE THE MATCH!' : `${state.foeName.toUpperCase()} WINS`;
-  const steals = state.ends.filter((e, i) => e.team && ((i % 2 === 0) !== (e.team === 'you'))).length;
+  if (youWon && state.mode === 'match' && !state.beatenSkips.includes(skip().id)) {
+    state.beatenSkips.push(skip().id);
+  }
+  const ladder = ladderProgress(state.beatenSkips, SKIPS).filter((r) => r.beaten).length;
   state.endLine = tied
     ? 'Honours shared on the sheet. One more end would settle it — press Enter for a rematch.'
     : youWon
-      ? `You read the furrows better and closed with the hammer. ${state.ends.filter((e) => e.team === 'you').length} scoring ends, best end ${Math.max(0, ...state.ends.filter((e) => e.team === 'you').map((e) => e.points))} points.`
+      ? `You read the furrows better and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/8 skips beaten.`
       : `${state.foeName} (${skip().style}) took the key ends. Sweep earlier lanes, guard your shot stone, and steal without hammer.`;
   state.screen = 'matchEnd';
 }
