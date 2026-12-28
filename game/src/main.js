@@ -7,6 +7,8 @@ import { TRIALS } from './data-trials.js';
 import { SHEET, makeStone, stepStones, predictStop, stoneSpeed, inHouse } from './physics.js';
 import { scoreEnd, sitting, nextHammer, guardSnapshot, gradeTrial, recordEndStats, hammerEfficiency, ladderProgress, STONES_PER_END } from './match.js';
 import { chooseShot } from './ai.js';
+import { ageFurrows, resurfaceSheet, memoryDepth } from './sheet-memory.js';
+import { forecastEnd } from './forecast.js';
 import { drawSheet } from './render-sheet.js';
 import { drawHud } from './render-hud.js';
 import { drawMenu, drawTrials, drawMatchEnd } from './render-screens.js';
@@ -43,7 +45,7 @@ const state = {
   aiTimer: 0, endTimer: 0, sweepHeld: false, lastFurrowAt: 0,
   endTitle: '', endLine: '', duelNames: ['Player 1', 'Player 2'],
   stats: { steals: 0, blanks: 0, hammerEnds: 0, hammerScores: 0 },
-  beatenSkips: [], foeId: 'otter', lastGrade: '', rivalPlan: '',
+  beatenSkips: [], foeId: 'otter', lastGrade: '', rivalPlan: '', resurfaces: 2,
 };
 
 function skip() { return SKIPS[state.skipIndex]; }
@@ -69,6 +71,8 @@ function startMatch(mode) {
   state.scoreYou = 0;
   state.scoreFoe = 0;
   state.stats = { steals: 0, blanks: 0, hammerEnds: 0, hammerScores: 0 };
+  state.furrows = [];
+  state.resurfaces = 2;
   state.hammer = 'you';
   state.foeName = mode === 'duel' ? 'Player 2' : skip().name;
   state.foeId = mode === 'duel' ? '' : skip().id;
@@ -82,7 +86,8 @@ function startMatch(mode) {
 
 function startEnd() {
   state.stones = [];
-  state.furrows = [];
+  // Sheet memory: last end's lanes fade but stay. Only a resurface wipes.
+  state.furrows = state.end > 1 ? ageFurrows(state.furrows) : [];
   state.leftYou = STONES_PER_END;
   state.leftFoe = STONES_PER_END;
   state.thrownThisEnd = 0;
@@ -219,6 +224,7 @@ function aiDeliver() {
     stones: state.stones,
     stonesLeft: state.leftFoe,
     hammer: state.hammer,
+    furrows: state.furrows,
     rng,
   });
   // Solve angle so the ghost (with curl) lands near the planned target:
@@ -308,7 +314,10 @@ function finishEnd() {
   recordEndStats(state.stats, state.hammer, result);
   state.hammer = nextHammer(state.hammer, result.team);
   state.phase = 'endPause';
-  state.endTimer = 3.2;
+  state.endTimer = 7;
+  if (state.end < state.endsTotal && state.mode === 'match') {
+    say(`Sheet memory is ${memoryDepth(state.furrows)} end(s) deep. Press R to RESURFACE (${state.resurfaces} left) and wipe every lane, or Enter to play on the remembered ice.`);
+  }
 }
 
 function finishMatch() {
@@ -429,8 +438,8 @@ function layFurrow(x, y) {
   state.lastFurrowAt = now;
   const last = state.furrows[state.furrows.length - 1];
   if (last && Math.hypot(x - last.x, y - last.y) < 16) return;
-  state.furrows.push({ x, y, r: broom().width, team: state.activeStone ? state.activeStone.team : state.turn });
-  if (state.furrows.length > 260) state.furrows.shift();
+  state.furrows.push({ x, y, r: broom().width, team: state.activeStone ? state.activeStone.team : state.turn, age: 0, strength: 1 });
+  if (state.furrows.length > 420) state.furrows.shift();
 }
 
 // ---- drawing ----------------------------------------------------------------
@@ -443,8 +452,9 @@ function draw() {
     ...state,
     aim: state.phase === 'aim' && (state.mode !== 'match' || state.turn === 'you') ? currentAim() : null,
     shotCalls: SHOT_CALLS,
+    forecast: forecastEnd(state),
     controlsLine: state.phase === 'sliding'
-      ? 'Hold SPACE / mouse + move brush to SWEEP — furrow stays all end'
+      ? 'Hold SPACE / mouse + move brush to SWEEP — the sheet remembers it for ends'
       : 'Mouse aim · W/S weight · Q/E turn · 1-8 shot call · Click/Space deliver · Esc menu',
     broomLine: `${broom().name} · ${ice().name} ice`,
   };
@@ -549,6 +559,15 @@ window.addEventListener('keydown', (ev) => {
   }
   // Play screen.
   if (k === 'escape') { state.screen = 'menu'; return; }
+  if (state.phase === 'endPause' && k === 'r' && state.resurfaces > 0 && state.mode === 'match') {
+    state.furrows = resurfaceSheet();
+    state.resurfaces--;
+    shout('SHEET RESURFACED — MEMORY WIPED!');
+    say(`Fresh pebble. Every lane is gone (${state.resurfaces} resurface(s) left).`);
+    state.endTimer = Math.min(state.endTimer, 1.6);
+    return;
+  }
+  if (state.phase === 'endPause' && k === 'enter') { state.endTimer = 0.01; return; }
   if (k === 'w' || k === 'arrowup') state.weight = Math.min(1, state.weight + 0.02);
   if (k === 's' || k === 'arrowdown') state.weight = Math.max(0.15, state.weight - 0.02);
   if (k === 'a' || k === 'arrowleft') state.aimAngle = Math.max(-0.32, state.aimAngle - 0.008);

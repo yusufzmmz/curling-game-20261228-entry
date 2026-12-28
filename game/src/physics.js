@@ -8,7 +8,7 @@ export const SHEET = {
   left: 36, right: 948, top: 118, bottom: 668,
   houseX: 790, houseY: 393, houseR: 146,
   hackX: 96, hogX: 330, teeX: 790, backX: 936,
-  stoneR: 15,
+  stoneR: 19,
 };
 
 const BASE_FRICTION = 82; // px/s^2 on honest ice: draw weight rests in the house
@@ -25,14 +25,21 @@ export function stoneSpeed(s) {
   return Math.hypot(s.vx, s.vy);
 }
 
-// How strongly point (x,y) sits inside a swept furrow: 0 open pebble, 1 lane.
+// How strongly point (x,y) sits inside remembered ice: 0 open pebble,
+// 1 a fresh lane, up to 1.25 where gold and pink lanes braid across each
+// other — the double-polished knot is the fastest ice on the sheet.
+// Faded ghost lanes from earlier ends count for less (their strength).
 export function furrowAt(furrows, x, y) {
-  let best = 0;
+  let gold = 0;
+  let pink = 0;
   for (const f of furrows) {
     const d = Math.hypot(x - f.x, y - f.y);
-    if (d < f.r) best = Math.max(best, 1 - d / f.r);
+    if (d >= f.r) continue;
+    const here = (1 - d / f.r) * (f.strength ?? 1);
+    if (f.team === 'foe') pink = Math.max(pink, here);
+    else gold = Math.max(gold, here);
   }
-  return best;
+  return Math.min(1.25, Math.max(gold, pink) + 0.45 * Math.min(gold, pink));
 }
 
 // Advance every moving stone by dt. sweep = {active, x, y, power} or null.

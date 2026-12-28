@@ -12,9 +12,10 @@ function stoneAt(team, name, x, y, angle) {
   return s;
 }
 
-function furrowLane(points, r, team) {
+function furrowLane(points, r, team, age) {
   const out = [];
-  for (const [x, y] of points) out.push({ x, y, r, team: team || 'you' });
+  const strength = age ? Math.pow(0.68, age) : 1;
+  for (const [x, y] of points) out.push({ x, y, r, team: team || 'you', age: age || 0, strength });
   return out;
 }
 
@@ -53,14 +54,18 @@ export function setupCover(state) {
   state.leftYou = 1;
   state.leftFoe = 0;
   state.furrows = [
+    // Ghost lanes from ends 3 and 5: faded, dashed, still steering.
+    ...furrowLane([[180, 540], [300, 516], [420, 486], [540, 452], [650, 424], [740, 404]], 44, 'you', 4),
+    ...furrowLane([[190, 238], [320, 262], [450, 300], [570, 340], [680, 372], [752, 388]], 42, 'foe', 1),
     ...furrowLane([[210, 300], [300, 312], [390, 326], [480, 340], [570, 352], [660, 360], [740, 366]], 42, 'foe'),
     ...furrowLane([[190, 452], [280, 440], [370, 428], [460, 416], [540, 406], [610, 398], [680, 394], [745, 392]], 46, 'you'),
   ];
+  state.resurfaces = 2;
   state.brush = { x: 636, y: 398, angle: -0.25, active: true, visible: true, phase: 1.2 };
   state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox'];
   state.lastGrade = 'A';
   state.rivalPlan = 'LYNX PLANS: FREEZE THE BUTTON';
-  state.statusLine = 'Last stone, hammer in hand — the furrow carries the take-out.';
+  state.statusLine = 'Last stone, hammer in hand — five ends of lanes carry it.';
   state.callout = 'TAKE-OUT ON LINE!';
   state.calloutT = 2;
   state.sittingText = 'RIVAL SITTING 1';
@@ -104,6 +109,9 @@ export function setupSteal(state) {
     { team: 'you', points: 3 }, { team: 'foe', points: 3 }, { team: 'foe', points: 2 },
     { team: 'you', points: 1 },
   ];
+  // You truly sit two: your counters are closest, rival pushed wide.
+  state.stones[0].x = 868; state.stones[0].y = 322;
+  state.stones[5].x = 820; state.stones[5].y = 362;
   const draw = state.stones[state.stones.length - 1];
   draw.x = 668;
   draw.y = 448;
@@ -113,9 +121,12 @@ export function setupSteal(state) {
   for (let i = 0; i < 24; i++) draw.trail.push({ x: 668 - i * 14, y: 448 + i * 2.2 });
   state.brush = { x: 716, y: 442, angle: 0.35, active: true, visible: true, phase: 2.6 };
   state.furrows = [
+    ...furrowLane([[180, 250], [310, 282], [440, 322], [560, 362], [670, 392], [748, 402]], 42, 'foe', 2),
+    ...furrowLane([[190, 560], [320, 528], [450, 492], [570, 460], [680, 438], [752, 424]], 44, 'you', 4),
     ...furrowLane([[230, 330], [330, 338], [430, 346], [530, 354], [630, 360], [720, 366]], 42, 'foe'),
     ...furrowLane([[200, 512], [300, 500], [400, 488], [500, 476], [590, 464], [660, 452], [720, 438], [765, 424]], 48, 'you'),
   ];
+  state.resurfaces = 1;
   state.statusLine = 'End 8, no hammer: sweep the draw in and steal the match.';
   state.callout = 'STEAL INCOMING +2';
   state.sittingText = 'YOU SITTING 2';

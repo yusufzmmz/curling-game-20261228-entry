@@ -28,8 +28,8 @@ export const HOW_TO = [
   'Mouse aims the line. W/S or wheel sets weight. Q/E chooses in-turn or out-turn.',
   'Keys 1-8 call the shot: draw, guard, take-out, peel, freeze, raise, tick, corner guard.',
   'Click or Space delivers. While your stone slides, hold Space (or mouse) and move',
-  'the brush to sweep: sweeping lays a polished GLIDE FURROW that stays all end.',
-  'Later stones crossing a furrow run straighter and farther — plan the lane,',
-  'then ride it. Your rival can ride your furrows too, so sweep with intent.',
+  'the brush to sweep: sweeping lays a GLIDE FURROW the sheet remembers.',
+  'Lanes fade over ends but still steer stones; gold crossing pink braids',
+  'into the fastest ice. Twice a match, resurface (R) and wipe it all.',
   'Closest stone scores one per stone beating their best. Blank end keeps hammer.',
 ];

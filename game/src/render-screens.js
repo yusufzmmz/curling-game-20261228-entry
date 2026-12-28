@@ -29,7 +29,7 @@ export function drawMenu(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 44, 84);
   ctx.font = '700 21px system-ui, sans-serif';
   ctx.fillStyle = '#eaf7ff';
-  ctx.fillText('Sweep a lane your rival can steal — 8 skips · 12 trials · 4 modes · 288 skip-sheet-broom matchups', 46, 120);
+  ctx.fillText('The sheet remembers every sweep — 8 skips · 12 trials · 4 modes · 288 matchups', 46, 120);
   // Mode cards.
   MODES.forEach((mode, i) => {
     const x = 44 + i * 306;
@@ -76,8 +76,8 @@ export function drawMenu(ctx, state) {
   const sheet = SHEETS[state.sheetIndex];
   const broom = BROOMS[state.broomIndex];
   ctx.fillText(`Sheet (S): ${sheet.name} — ${sheet.note}    Broom (B): ${broom.name}    Enter / click a mode`, 44, 588);
-  ctx.font = '600 16px system-ui, sans-serif';
-  HOW_TO.slice(0, 3).forEach((lineText, i) => ctx.fillText(lineText, 44, 622 + i * 24));
+  ctx.font = '600 14.5px system-ui, sans-serif';
+  HOW_TO.forEach((lineText, i) => ctx.fillText(lineText, 44 + (i % 2) * 640, 618 + Math.floor(i / 2) * 22));
   ctx.font = '900 18px system-ui, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText(`★ ${state.totalStars}/36 · Ladder ${(state.beatenSkips || []).length}/8`, 1236, 588);

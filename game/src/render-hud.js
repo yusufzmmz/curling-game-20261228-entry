@@ -22,7 +22,7 @@ function drawTopBar(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 26, 42);
   ctx.font = '600 16px system-ui, sans-serif';
   ctx.fillStyle = '#bfe3f7';
-  ctx.fillText('sweep a lane your rival can steal · 8 skips · 12 trials · 288 matchups', 28, 70);
+  ctx.fillText('the sheet remembers every sweep · 8 skips · 12 trials · 288 matchups', 28, 70);
   // End / hammer / score: the three numbers that must read at thumbnail size.
   const boxes = [
     [`END ${state.end} / ${state.endsTotal}`, '#ffffff'],
@@ -63,33 +63,34 @@ function drawPanel(ctx, state) {
     ctx.font = '900 20px system-ui, sans-serif';
     ctx.fillStyle = '#ffd23f';
   }
-  y += foe ? 52 : 30;
+  y += foe ? 46 : 30;
   ctx.font = '600 16px system-ui, sans-serif';
   ctx.fillStyle = '#d7eefb';
   wrapText(ctx, state.statusLine, x + 18, y, 238, 20);
-  y += 62;
+  y += 44;
   // Stones remaining as granite dots, hammer stone ringed.
   ctx.font = '800 15px system-ui, sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.fillText('STONES LEFT THIS END', x + 18, y);
   y += 16;
   drawStoneDots(ctx, x + 18, y, 'you', state.leftYou, state.hammer === 'you');
-  drawStoneDots(ctx, x + 18, y + 34, 'foe', state.leftFoe, state.hammer === 'foe');
-  y += 78;
+  drawStoneDots(ctx, x + 18, y + 30, 'foe', state.leftFoe, state.hammer === 'foe');
+  y += 64;
   if (state.sittingText) {
     ctx.fillStyle = '#123f63';
-    roundRect(ctx, x + 14, y - 24, 244, 44, 10);
+    roundRect(ctx, x + 14, y - 18, 244, 44, 10);
     ctx.fill();
     ctx.font = '900 19px system-ui, sans-serif';
     ctx.fillStyle = '#ffe082';
-    ctx.fillText(state.sittingText, x + 26, y + 5);
+    ctx.fillText(state.sittingText, x + 26, y + 11);
   }
-  y += 38;
+  y += 32;
   // Furrow forecast: the sheet's memory, counted where the player plans.
-  ctx.font = '900 16px system-ui, sans-serif';
+  ctx.font = '900 15px system-ui, sans-serif';
   ctx.fillStyle = '#7fd4ff';
   const laid = state.furrows ? state.furrows.length : 0;
-  ctx.fillText(`FURROWS LAID: ${laid}`, x + 18, y);
+  const fc = state.forecast || { memory: 1, win: 50, blank: 20, steal: 30, laneYou: 50 };
+  ctx.fillText(`MEMORY ${fc.memory} ENDS`, x + 18, y);
   if (state.lastGrade) {
     ctx.fillStyle = '#ffd23f';
     roundRect(ctx, x + 178, y - 19, 80, 26, 8);
@@ -98,15 +99,27 @@ function drawPanel(ctx, state) {
     ctx.font = '900 14px system-ui, sans-serif';
     ctx.fillText(`GRADE ${state.lastGrade}`, x + 186, y);
   }
-  y += 10;
-  // Lane meter: how much of the sheet the furrows own this end.
-  ctx.fillStyle = 'rgba(255,255,255,0.14)';
-  roundRect(ctx, x + 18, y, 236, 12, 6);
-  ctx.fill();
+  y += 24;
+  // End forecast: win / blank / steal, priced live from stones, hammer
+  // and remembered lanes. Resurfaces left ride beside it.
+  ctx.font = '800 13px system-ui, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`FORECAST WIN ${fc.win} · BLANK ${fc.blank} · STEAL ${fc.steal}`, x + 18, y);
+  y += 7;
+  const barW = 236;
   ctx.fillStyle = '#40c4ff';
-  roundRect(ctx, x + 18, y, Math.min(236, laid * 14), 12, 6);
+  roundRect(ctx, x + 18, y, barW * fc.win / 100, 12, 6);
   ctx.fill();
-  y += 27;
+  ctx.fillStyle = '#90a4ae';
+  ctx.fillRect(x + 18 + barW * fc.win / 100, y, barW * fc.blank / 100, 12);
+  ctx.fillStyle = '#ef476f';
+  roundRect(ctx, x + 18 + barW * (fc.win + fc.blank) / 100, y, barW * fc.steal / 100, 12, 6);
+  ctx.fill();
+  y += 26;
+  ctx.font = '800 13px system-ui, sans-serif';
+  ctx.fillStyle = '#aee6ff';
+  ctx.fillText(`LANES: YOU ${fc.laneYou}% · RESURFACE x${state.resurfaces ?? 2} LEFT (R)`, x + 18, y);
+  y += 20;
   // Club ladder: eight skips, beaten ones filled gold.
   ctx.font = '800 14px system-ui, sans-serif';
   ctx.fillStyle = '#ffffff';
@@ -125,20 +138,20 @@ function drawPanel(ctx, state) {
   ctx.font = '800 13px system-ui, sans-serif';
   ctx.fillStyle = '#9fd0ee';
   ctx.fillText('SCORE BY END', x + 18, y);
-  y += 20;
+  y += 18;
   ctx.font = '700 17px system-ui, monospace';
   ctx.fillStyle = TEAM_STYLE.you.main;
   ctx.fillText(`YOU   ${scoreboardLine(state.ends, 'you') || '—'}`, x + 18, y);
-  y += 26;
+  y += 22;
   ctx.fillStyle = TEAM_STYLE.foe.main;
   ctx.fillText(`${state.foeShort.padEnd(5)} ${scoreboardLine(state.ends, 'foe') || '—'}`, x + 18, y);
-  y += 30;
+  y += 24;
   ctx.font = '800 15px system-ui, sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.fillText('SHOT CALL  (keys 1-8)', x + 18, y);
   y += 8;
   for (const call of state.shotCalls) {
-    y += 19.5;
+    y += 17.5;
     const active = call.id === state.callId;
     if (active) {
       ctx.fillStyle = '#ffd23f';

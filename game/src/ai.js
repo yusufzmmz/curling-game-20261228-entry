@@ -11,8 +11,20 @@ function jitter(amount, rng) {
 
 // Decide a shot. ctx: {stones, stonesLeft, hammer, end, endsTotal, scoreYou,
 // scoreFoe, rng}. Returns {call, targetX, targetY, weight, spin, reason}.
+// Read the sheet's memory: whose lanes lead into the house, and is there
+// a braid knot to ride? The rival plans on the ice as it is, ghosts and
+// all — your old lanes are its roads too.
+export function readFurrows(furrows) {
+  const near = (f) => Math.hypot(f.x - SHEET.houseX, f.y - SHEET.houseY) < 320;
+  const strength = (team) => (furrows || [])
+    .filter((f) => near(f) && (team === 'foe' ? f.team === 'foe' : f.team !== 'foe'))
+    .reduce((sum, f) => sum + (f.strength ?? 1), 0);
+  return { yourLane: strength('you'), myLane: strength('foe') };
+}
+
 export function chooseShot(skip, ctx) {
   const { stones, stonesLeft, hammer, rng } = ctx;
+  const lanes = readFurrows(ctx.furrows);
   const mine = stones.filter((s) => s.team === 'foe' && !s.removed);
   const yours = stones.filter((s) => s.team === 'you' && !s.removed);
   const sittingNow = scoreEnd(stones);
@@ -45,6 +57,10 @@ export function chooseShot(skip, ctx) {
     } else {
       plan = { call: 'Draw', targetX: SHEET.houseX + jitter(30, rng), targetY: SHEET.houseY + jitter(38, rng), weight: 0.52, reason: `${skip.name} draws to the button` };
     }
+  } else if (lanes.yourLane > lanes.myLane + 2) {
+    // Your remembered lane is the best road in: ride it and make you
+    // regret every sweep that laid it.
+    plan = { call: 'Draw', targetX: SHEET.houseX - 10, targetY: SHEET.houseY + jitter(30, rng), weight: 0.47, reason: `${skip.name} rides YOUR remembered lane in` };
   } else {
     plan = { call: 'Draw', targetX: SHEET.houseX - 18, targetY: SHEET.houseY + jitter(52, rng), weight: 0.51, reason: `${skip.name} draws around cover` };
   }

@@ -2,7 +2,8 @@
 // brush trails, stones with handles, the aim ghost and the sweeper's brush.
 // Everything is canvas shapes — no images, so the game loads offline.
 import { SHEET } from './physics.js';
-import { drawSweeper } from './render-animals.js';
+import { drawSweeper, drawSkipPortrait } from './render-animals.js';
+import { braidKnots, memoryDepth } from './sheet-memory.js';
 
 export const TEAM_STYLE = {
   you: { main: '#ffd23f', dark: '#b8860b', label: 'YOU' },
@@ -39,6 +40,7 @@ export function drawSheet(ctx, state) {
   roundRect(ctx, SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top, 12);
   ctx.fill();
   pebbleDots(ctx);
+  drawRinkDressing(ctx, state);
   drawBoards(ctx, state);
   drawLines(ctx);
   drawHouse(ctx);
@@ -47,6 +49,7 @@ export function drawSheet(ctx, state) {
   if (state.aim && state.phase === 'aim') drawAim(ctx, state);
   if (state.phase === 'sliding' && state.activeStone) drawSlideLine(ctx, state);
   for (const stone of state.stones) if (!stone.removed) drawStone(ctx, stone, state);
+  drawSkipAtHouse(ctx, state);
   if (state.brush && state.brush.visible) drawBrush(ctx, state.brush);
   drawSheetLabels(ctx, state);
   drawPlanStrip(ctx, state);
@@ -101,22 +104,28 @@ function drawHouse(ctx) {
 // screenshot at thumbnail size shows the sheet remembering every sweep —
 // your gold lane and the rival's pink one, both still in play all end.
 function drawFurrows(ctx, furrows) {
+  // Oldest ghosts first, fresh lanes on top: the sheet's memory in layers.
+  const ages = [...new Set(furrows.map((f) => f.age || 0))].sort((a, b) => b - a);
+  for (const age of ages) {
   for (const team of ['foe', 'you']) {
-    const lane = furrows.filter((f) => (f.team || 'you') === team);
+    const lane = furrows.filter((f) => (f.team || 'you') === team && (f.age || 0) === age);
     if (lane.length < 2) continue;
+    const fade = Math.max(0.22, 1 - age * 0.24);
     const glow = team === 'you' ? 'rgba(64,196,255,' : 'rgba(255,110,160,';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    if (age > 0) ctx.setLineDash([26, 14]);
     for (const [width, alpha] of [[86, 0.16], [58, 0.3], [34, 0.42]]) {
-      ctx.strokeStyle = `${glow}${alpha})`;
+      ctx.strokeStyle = `${glow}${alpha * fade})`;
       ctx.lineWidth = width;
       ctx.beginPath();
       ctx.moveTo(lane[0].x, lane[0].y);
       for (const f of lane) ctx.lineTo(f.x, f.y);
       ctx.stroke();
     }
-    // Bright polished core.
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.setLineDash([]);
+    // Bright polished core (ghost lanes keep only a whisper of it).
+    ctx.strokeStyle = `rgba(255,255,255,${0.55 * fade})`;
     ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.moveTo(lane[0].x, lane[0].y);
@@ -136,10 +145,31 @@ function drawFurrows(ctx, furrows) {
       ctx.stroke();
     }
   }
+  }
+  // Braid knots where gold crosses pink: fastest ice, marked with a star.
+  for (const knot of braidKnots(furrows)) {
+    ctx.fillStyle = '#fff3b0';
+    ctx.strokeStyle = '#b8860b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 8 : 17;
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      const px = knot.x + Math.cos(a) * r;
+      const py = knot.y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
   if (furrows.length >= 6) {
     // Label pill on open ice, big enough to read shrunk.
     ctx.font = '900 19px system-ui, sans-serif';
-    const text = 'GLIDE FURROW — swept lane stays all end, rival can ride it';
+    const depth = memoryDepth(furrows);
+    const text = depth > 1
+      ? `SHEET MEMORY ${depth} ENDS DEEP — ghost lanes still steer stones`
+      : 'GLIDE FURROW — swept lane stays all end, rival can ride it';
     const w = ctx.measureText(text).width + 30;
     ctx.fillStyle = 'rgba(6,45,80,0.88)';
     roundRect(ctx, 64, 596, w, 38, 12);
@@ -147,6 +177,51 @@ function drawFurrows(ctx, furrows) {
     ctx.fillStyle = '#aee6ff';
     ctx.fillText(text, 79, 622);
   }
+}
+
+
+// Rink character: pine silhouettes and lanterns beyond the boards, a
+// scarf-wearing crowd along the top rail. The club feels lived-in.
+function drawRinkDressing(ctx, state) {
+  // Pines behind the far board.
+  for (let i = 0; i < 14; i++) {
+    const x = 40 + i * 70;
+    const h = 34 + ((i * 37) % 26);
+    ctx.fillStyle = i % 2 ? '#0e3a2e' : '#124734';
+    ctx.beginPath();
+    ctx.moveTo(x, 104);
+    ctx.lineTo(x + 16, 104 - h);
+    ctx.lineTo(x + 32, 104);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath();
+    ctx.moveTo(x + 11, 104 - h + 12);
+    ctx.lineTo(x + 16, 104 - h);
+    ctx.lineTo(x + 21, 104 - h + 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+// The rival skip stands in the house holding the broom as the target —
+// real curling theatre, and a face at the far end of every shot.
+function drawSkipAtHouse(ctx, state) {
+  if (!state.foeId) return;
+  const x = SHEET.houseX + 96;
+  const y = SHEET.houseY - 132;
+  drawSkipPortrait(ctx, state.foeId, x - 6, y - 18, 24, '#b388ff');
+  // Broom planted as the aiming target.
+  ctx.strokeStyle = '#5d4037';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  line(ctx, x - 34, y + 6, x - 58, y + 44);
+  ctx.fillStyle = '#ef476f';
+  roundRect(ctx, x - 76, y + 42, 38, 12, 5);
+  ctx.fill();
+  ctx.font = '900 13px system-ui, sans-serif';
+  ctx.fillStyle = '#7a1030';
+  ctx.fillText(`${state.foeShort} SKIP HOLDS THE BROOM`, x - 196, y - 58);
 }
 
 // Boards around the sheet carry the club banners — rink character, and the
@@ -163,7 +238,7 @@ function drawBoards(ctx, state) {
   }
   ctx.fillStyle = 'rgba(174,230,255,0.9)';
   ctx.fillText('8 SKIPS · 12 TRIALS · 36 STARS', 60, SHEET.bottom + 18);
-  ctx.fillText('HAMMER LAST · STEAL WITHOUT IT', 560, SHEET.bottom + 18);
+  ctx.fillText('THE SHEET REMEMBERS · RESURFACE TWICE', 560, SHEET.bottom + 18);
 }
 
 // While a stone slides: dotted line of travel to the called target, so the
@@ -270,16 +345,26 @@ export function drawStone(ctx, s, state) {
   ctx.strokeStyle = '#546e7f';
   ctx.lineWidth = 2;
   ctx.stroke();
+  // Granite speckle so the stone reads as rock, not a button.
+  ctx.fillStyle = 'rgba(70,90,105,0.5)';
+  for (const [dx, dy] of [[-11, -6], [9, -11], [13, 6], [-8, 11], [2, -14], [-14, 3]]) {
+    ctx.beginPath();
+    ctx.arc(s.x + dx, s.y + dy, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = style.main;
   ctx.beginPath();
-  ctx.arc(s.x, s.y, 9.5, 0, Math.PI * 2);
+  ctx.arc(s.x, s.y, 12, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = style.dark;
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.strokeStyle = style.dark;
   ctx.lineWidth = 3.4;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(s.x - Math.cos(s.angle) * 8, s.y - Math.sin(s.angle) * 8);
-  ctx.lineTo(s.x + Math.cos(s.angle) * 8, s.y + Math.sin(s.angle) * 8);
+  ctx.moveTo(s.x - Math.cos(s.angle) * 10, s.y - Math.sin(s.angle) * 10);
+  ctx.lineTo(s.x + Math.cos(s.angle) * 10, s.y + Math.sin(s.angle) * 10);
   ctx.stroke();
   if (state && state.shotStone === s) {
     ctx.strokeStyle = '#ffb703';
