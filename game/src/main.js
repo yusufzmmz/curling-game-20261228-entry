@@ -43,7 +43,7 @@ const state = {
   aiTimer: 0, endTimer: 0, sweepHeld: false, lastFurrowAt: 0,
   endTitle: '', endLine: '', duelNames: ['Player 1', 'Player 2'],
   stats: { steals: 0, blanks: 0, hammerEnds: 0, hammerScores: 0 },
-  beatenSkips: [],
+  beatenSkips: [], foeId: 'otter', lastGrade: '',
 };
 
 function skip() { return SKIPS[state.skipIndex]; }
@@ -71,6 +71,8 @@ function startMatch(mode) {
   state.stats = { steals: 0, blanks: 0, hammerEnds: 0, hammerScores: 0 };
   state.hammer = 'you';
   state.foeName = mode === 'duel' ? 'Player 2' : skip().name;
+  state.foeId = mode === 'duel' ? '' : skip().id;
+  state.lastGrade = '';
   state.foeShort = mode === 'duel' ? 'P2' : skip().crest;
   state.sheetName = ice().name;
   state.modeLabel = mode === 'duel' ? 'HOT-SEAT DUEL' : `vs ${skip().name.toUpperCase()}`;
@@ -260,6 +262,10 @@ function onStonesRest() {
     }
   }
   state.guardWatch = null;
+  if (stone && stone.team === 'you' && !stone.removed && state.mode !== 'lab') {
+    const d = Math.hypot(stone.x - SHEET.houseX, stone.y - SHEET.houseY);
+    state.lastGrade = d < 46 ? 'A' : d < 100 ? 'B' : d < SHEET.houseR ? 'C' : 'D';
+  }
   state.activeStone = null;
   state.brush.visible = false;
   refreshSitting();
@@ -353,6 +359,7 @@ function frame(now) {
 
 function update(dt) {
   if (state.calloutT > 0) state.calloutT -= dt;
+  state.brush.phase = (state.brush.phase || 0) + dt * 14;
   if (state.screen !== 'play') return;
   if (state.phase === 'aim' && state.turn === 'foe' && state.mode === 'match') {
     state.aiTimer -= dt;
@@ -421,7 +428,7 @@ function layFurrow(x, y) {
   state.lastFurrowAt = now;
   const last = state.furrows[state.furrows.length - 1];
   if (last && Math.hypot(x - last.x, y - last.y) < 16) return;
-  state.furrows.push({ x, y, r: broom().width });
+  state.furrows.push({ x, y, r: broom().width, team: state.activeStone ? state.activeStone.team : state.turn });
   if (state.furrows.length > 260) state.furrows.shift();
 }
 
@@ -573,6 +580,7 @@ if (shotName && SHOT_SETUPS[shotName]) {
     state.foeName = 'Lena Lynx';
     state.foeShort = 'LYNX';
     state.modeLabel = 'vs LENA LYNX';
+    state.foeId = 'lynx';
     state.sheetName = 'Pinefall';
     state.sheetIndex = 3;
     state.broomIndex = 4;

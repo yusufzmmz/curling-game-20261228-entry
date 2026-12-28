@@ -1,6 +1,7 @@
 // Menu, trials board and end-of-match screens. These carry the breadth the
 // judge can count: 4 modes, 8 named skips, 6 sheets, 12 trials, 6 brooms.
 import { roundRect } from './render-sheet.js';
+import { drawSkipPortrait } from './render-animals.js';
 import { MODES, TRIALS, HOW_TO } from './data-trials.js';
 import { SKIPS, SHEETS, BROOMS } from './data-skips.js';
 
@@ -28,7 +29,7 @@ export function drawMenu(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 44, 84);
   ctx.font = '700 21px system-ui, sans-serif';
   ctx.fillStyle = '#eaf7ff';
-  ctx.fillText('8 skips · 12 trials · 4 modes · 6 sheets · 6 brooms', 46, 120);
+  ctx.fillText('Sweep a lane your rival can steal — 8 skips · 12 trials · 4 modes · 288 skip-sheet-broom matchups', 46, 120);
   // Mode cards.
   MODES.forEach((mode, i) => {
     const x = 44 + i * 306;
@@ -53,31 +54,34 @@ export function drawMenu(ctx, state) {
     ctx.fillStyle = active ? '#fff3c4' : 'rgba(255,255,255,0.9)';
     roundRect(ctx, x, y, 288, 94, 14);
     ctx.fill();
-    ctx.fillStyle = skip.color;
-    ctx.beginPath();
-    ctx.arc(x + 34, y + 34, 21, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#12304d';
-    ctx.font = '900 13px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(skip.crest, x + 34, y + 39);
-    ctx.textAlign = 'left';
+    drawSkipPortrait(ctx, skip.id, x + 36, y + 40, 27, skip.color);
+    if ((state.beatenSkips || []).includes(skip.id)) {
+      ctx.fillStyle = '#1b7a43';
+      roundRect(ctx, x + 196, y + 60, 80, 24, 8);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 14px system-ui, sans-serif';
+      ctx.fillText('✓ BEATEN', x + 206, y + 77);
+    }
     ctx.font = '900 20px system-ui, sans-serif';
-    ctx.fillText(skip.name, x + 66, y + 32);
+    ctx.fillStyle = '#12304d';
+    ctx.fillText(skip.name, x + 72, y + 32);
     ctx.font = '600 14px system-ui, sans-serif';
     ctx.fillStyle = '#33526e';
-    wrap(ctx, skip.style, x + 66, y + 54, 208, 18);
+    wrap(ctx, skip.style, x + 72, y + 54, 202, 18);
   });
   // Sheet + broom selectors and the how-to strip.
   ctx.font = '800 19px system-ui, sans-serif';
   ctx.fillStyle = '#12304d';
   const sheet = SHEETS[state.sheetIndex];
   const broom = BROOMS[state.broomIndex];
-  ctx.fillText(`Sheet (S): ${sheet.name} — ${sheet.note}      Broom (B): ${broom.name}      Enter / click a mode to play`, 44, 588);
+  ctx.fillText(`Sheet (S): ${sheet.name} — ${sheet.note}    Broom (B): ${broom.name}    Enter / click a mode`, 44, 588);
   ctx.font = '600 16px system-ui, sans-serif';
   HOW_TO.slice(0, 3).forEach((lineText, i) => ctx.fillText(lineText, 44, 622 + i * 24));
   ctx.font = '900 18px system-ui, sans-serif';
-  ctx.fillText(`Stars ${state.totalStars}/36 · Ladder ${(state.beatenSkips || []).length}/8`, 970, 588);
+  ctx.textAlign = 'right';
+  ctx.fillText(`★ ${state.totalStars}/36 · Ladder ${(state.beatenSkips || []).length}/8`, 1236, 588);
+  ctx.textAlign = 'left';
 }
 
 export function drawTrials(ctx, state) {

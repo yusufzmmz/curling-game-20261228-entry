@@ -2,6 +2,7 @@
 // brush trails, stones with handles, the aim ghost and the sweeper's brush.
 // Everything is canvas shapes — no images, so the game loads offline.
 import { SHEET } from './physics.js';
+import { drawSweeper } from './render-animals.js';
 
 export const TEAM_STYLE = {
   you: { main: '#ffd23f', dark: '#b8860b', label: 'YOU' },
@@ -38,11 +39,13 @@ export function drawSheet(ctx, state) {
   roundRect(ctx, SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top, 12);
   ctx.fill();
   pebbleDots(ctx);
+  drawBoards(ctx, state);
   drawLines(ctx);
   drawHouse(ctx);
   drawFurrows(ctx, state.furrows);
   drawTrails(ctx, state.stones);
   if (state.aim && state.phase === 'aim') drawAim(ctx, state);
+  if (state.phase === 'sliding' && state.activeStone) drawSlideLine(ctx, state);
   for (const stone of state.stones) if (!stone.removed) drawStone(ctx, stone, state);
   if (state.brush && state.brush.visible) drawBrush(ctx, state.brush);
   drawSheetLabels(ctx, state);
@@ -91,24 +94,88 @@ function drawHouse(ctx) {
   ctx.fill();
 }
 
-// Glide furrows: polished lanes left by sweeping. Drawn as soft glowing
-// ribbons so a screenshot shows the sheet remembering every sweep.
+// Glide furrows: polished lanes left by sweeping. Drawn as one connected
+// glowing ribbon per team with chevrons showing the run of the lane, so a
+// screenshot at thumbnail size shows the sheet remembering every sweep —
+// your gold lane and the rival's pink one, both still in play all end.
 function drawFurrows(ctx, furrows) {
-  for (const f of furrows) {
-    const grad = ctx.createRadialGradient(f.x, f.y, 2, f.x, f.y, f.r);
-    grad.addColorStop(0, 'rgba(64,196,255,0.42)');
-    grad.addColorStop(1, 'rgba(64,196,255,0)');
-    ctx.fillStyle = grad;
+  for (const team of ['foe', 'you']) {
+    const lane = furrows.filter((f) => (f.team || 'you') === team);
+    if (lane.length < 2) continue;
+    const glow = team === 'you' ? 'rgba(64,196,255,' : 'rgba(255,110,160,';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const [width, alpha] of [[86, 0.16], [58, 0.3], [34, 0.42]]) {
+      ctx.strokeStyle = `${glow}${alpha})`;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(lane[0].x, lane[0].y);
+      for (const f of lane) ctx.lineTo(f.x, f.y);
+      ctx.stroke();
+    }
+    // Bright polished core.
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(lane[0].x, lane[0].y);
+    for (const f of lane) ctx.lineTo(f.x, f.y);
+    ctx.stroke();
+    // Chevrons along the lane: the direction later stones will run.
+    ctx.strokeStyle = team === 'you' ? 'rgba(3,90,140,0.85)' : 'rgba(150,20,70,0.85)';
+    ctx.lineWidth = 5;
+    for (let i = 2; i < lane.length - 1; i += 2) {
+      const a = lane[i - 1]; const b = lane[i + 1];
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      const cx = lane[i].x; const cy = lane[i].y;
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(ang - 0.7) * 15, cy - Math.sin(ang - 0.7) * 15);
+      ctx.lineTo(cx + Math.cos(ang) * 10, cy + Math.sin(ang) * 10);
+      ctx.lineTo(cx - Math.cos(ang + 0.7) * 15, cy - Math.sin(ang + 0.7) * 15);
+      ctx.stroke();
+    }
   }
   if (furrows.length >= 6) {
-    const mid = furrows[Math.floor(furrows.length / 2)];
-    ctx.font = 'bold 15px system-ui, sans-serif';
-    ctx.fillStyle = '#0b5f86';
-    ctx.fillText('GLIDE FURROW — swept lane stays all end', 150, 560);
+    // Label pill on open ice, big enough to read shrunk.
+    ctx.font = '900 19px system-ui, sans-serif';
+    const text = 'GLIDE FURROW — swept lane stays all end, rival can ride it';
+    const w = ctx.measureText(text).width + 30;
+    ctx.fillStyle = 'rgba(6,45,80,0.88)';
+    roundRect(ctx, 64, 596, w, 38, 12);
+    ctx.fill();
+    ctx.fillStyle = '#aee6ff';
+    ctx.fillText(text, 79, 622);
   }
+}
+
+// Boards around the sheet carry the club banners — rink character, and the
+// sheet name the player chose, readable in every screenshot.
+function drawBoards(ctx, state) {
+  ctx.font = '900 17px system-ui, sans-serif';
+  const banners = [
+    ['FROSTOTTER CURLING CLUB', 60], ['SWEEP A LANE · RIDE THE FURROW', 420],
+    [`${(state.sheetName || 'Millpond').toUpperCase()} SHEET`, 800],
+  ];
+  for (const [text, x] of banners) {
+    ctx.fillStyle = 'rgba(255,210,63,0.92)';
+    ctx.fillText(text, x, SHEET.top - 8);
+  }
+  ctx.fillStyle = 'rgba(174,230,255,0.9)';
+  ctx.fillText('8 SKIPS · 12 TRIALS · 36 STARS', 60, SHEET.bottom + 18);
+  ctx.fillText('HAMMER LAST · STEAL WITHOUT IT', 560, SHEET.bottom + 18);
+}
+
+// While a stone slides: dotted line of travel to the called target, so the
+// screenshot shows the shot being played, not just stones at rest.
+function drawSlideLine(ctx, state) {
+  const s = state.activeStone;
+  const target = state.shotStone && !state.shotStone.removed
+    ? state.shotStone : { x: SHEET.houseX, y: SHEET.houseY };
+  ctx.strokeStyle = 'rgba(180,95,0,0.8)';
+  ctx.lineWidth = 4;
+  ctx.setLineDash([3, 12]);
+  ctx.lineCap = 'round';
+  line(ctx, s.x, s.y, target.x, target.y);
+  ctx.setLineDash([]);
 }
 
 function drawTrails(ctx, stones) {
@@ -159,6 +226,16 @@ function drawAim(ctx, state) {
 
 export function drawStone(ctx, s, state) {
   const style = TEAM_STYLE[s.team];
+  // Motion ghosts behind a sliding stone: speed you can see in a still.
+  if (s.moving) {
+    const sp = Math.hypot(s.vx, s.vy) || 1;
+    for (let i = 1; i <= 3; i++) {
+      ctx.fillStyle = `rgba(90,130,160,${0.3 - i * 0.08})`;
+      ctx.beginPath();
+      ctx.arc(s.x - (s.vx / sp) * i * 22, s.y - (s.vy / sp) * i * 22, SHEET.stoneR - i * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   // Shadow, granite body, running band, coloured handle that shows the turn.
   ctx.fillStyle = 'rgba(10,40,70,0.28)';
   ctx.beginPath();
@@ -200,8 +277,23 @@ export function drawStone(ctx, s, state) {
   }
 }
 
-// The sweeper: two boots, a brush head, and spray where it bites the pebble.
+// The front end at work: two otter sweepers flanking the brush head, spray
+// where it bites the pebble, and the call that says what sweeping does.
 function drawBrush(ctx, brush) {
+  const phase = brush.phase || 0;
+  if (brush.active) {
+    drawSweeper(ctx, brush.x - 26, brush.y - 58, 0.5, '#ffd23f', phase);
+    drawSweeper(ctx, brush.x - 30, brush.y + 62, -0.45, '#ffd23f', phase + 2.4);
+    // Ice spray kicked up ahead of the brush.
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    let seed = 424242;
+    const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (let i = 0; i < 26; i++) {
+      ctx.beginPath();
+      ctx.arc(brush.x + 14 + rand() * 54, brush.y - 26 + rand() * 52, 1.4 + rand() * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.save();
   ctx.translate(brush.x, brush.y);
   ctx.rotate(brush.angle || 0);
@@ -210,16 +302,23 @@ function drawBrush(ctx, brush) {
   ctx.lineCap = 'round';
   line(ctx, -6, -52, 0, -8);
   ctx.fillStyle = brush.active ? '#ffb703' : '#90a4ae';
-  roundRect(ctx, -30, -9, 60, 17, 7);
+  roundRect(ctx, -34, -10, 68, 19, 7);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-  ctx.lineWidth = 2;
-  for (let i = -24; i <= 24; i += 8) line(ctx, i, 8, i + (brush.active ? 7 : 2), 20);
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 2.4;
+  for (let i = -28; i <= 28; i += 8) line(ctx, i, 9, i + (brush.active ? 8 : 2), 23);
   ctx.restore();
   if (brush.active) {
-    ctx.font = 'bold 19px system-ui, sans-serif';
-    ctx.fillStyle = '#b25f00';
-    ctx.fillText('SWEEP! +carry, straighter', Math.max(120, Math.min(470, brush.x - 210)), Math.max(220, brush.y - 86));
+    ctx.font = '900 22px system-ui, sans-serif';
+    const text = 'SWEEP! +carry, straighter';
+    const w = ctx.measureText(text).width + 26;
+    const x = Math.max(70, Math.min(430, brush.x - 300));
+    const y = Math.max(215, brush.y - 118);
+    ctx.fillStyle = 'rgba(255,183,3,0.94)';
+    roundRect(ctx, x, y - 28, w, 40, 12);
+    ctx.fill();
+    ctx.fillStyle = '#3a2400';
+    ctx.fillText(text, x + 13, y);
   }
 }
 
@@ -227,7 +326,7 @@ function drawSheetLabels(ctx, state) {
   ctx.font = 'bold 14px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(13,60,100,0.8)';
   ctx.fillText('HACK', SHEET.hackX - 24, SHEET.houseY + 66);
-  ctx.fillText('HOG LINE', SHEET.hogX - 34, SHEET.top + 24);
+  ctx.fillText('HOG LINE', SHEET.hogX - 34, SHEET.bottom - 14);
   ctx.fillText('HOUSE', SHEET.houseX - 30, SHEET.houseY - SHEET.houseR - 12);
   ctx.fillText(state.sheetName ? `${state.sheetName} sheet` : '', SHEET.left + 12, SHEET.bottom - 14);
 }

@@ -4,6 +4,8 @@
 // they are large, always visible during play, and never overlap the house.
 import { roundRect, TEAM_STYLE } from './render-sheet.js';
 import { scoreboardLine } from './match.js';
+import { drawSkipPortrait } from './render-animals.js';
+import { SKIPS } from './data-skips.js';
 
 export function drawHud(ctx, state) {
   drawTopBar(ctx, state);
@@ -20,7 +22,7 @@ function drawTopBar(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 26, 42);
   ctx.font = '600 16px system-ui, sans-serif';
   ctx.fillStyle = '#bfe3f7';
-  ctx.fillText('8 skips · 12 trials · 4 modes — sweep a lane, ride the furrow', 28, 70);
+  ctx.fillText('sweep a lane your rival can steal · 8 skips · 12 trials · 288 matchups', 28, 70);
   // End / hammer / score: the three numbers that must read at thumbnail size.
   const boxes = [
     [`END ${state.end} / ${state.endsTotal}`, '#ffffff'],
@@ -51,12 +53,21 @@ function drawPanel(ctx, state) {
   let y = 142;
   ctx.font = '900 20px system-ui, sans-serif';
   ctx.fillStyle = '#ffd23f';
-  ctx.fillText(state.modeLabel, x + 18, y);
-  y += 30;
+  const foe = SKIPS.find((k) => k.id === state.foeId);
+  if (foe) drawSkipPortrait(ctx, foe.id, x + 36, y + 8, 27, foe.color);
+  ctx.fillText(state.modeLabel, x + (foe ? 74 : 18), y + 2);
+  if (foe) {
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillStyle = '#9fd0ee';
+    ctx.fillText(foe.style.split(' — ')[0], x + 74, y + 24);
+    ctx.font = '900 20px system-ui, sans-serif';
+    ctx.fillStyle = '#ffd23f';
+  }
+  y += foe ? 52 : 30;
   ctx.font = '600 16px system-ui, sans-serif';
   ctx.fillStyle = '#d7eefb';
-  wrapText(ctx, state.statusLine, x + 18, y, 238, 21);
-  y += 58;
+  wrapText(ctx, state.statusLine, x + 18, y, 238, 20);
+  y += 62;
   // Stones remaining as granite dots, hammer stone ringed.
   ctx.font = '800 15px system-ui, sans-serif';
   ctx.fillStyle = '#ffffff';
@@ -64,7 +75,7 @@ function drawPanel(ctx, state) {
   y += 16;
   drawStoneDots(ctx, x + 18, y, 'you', state.leftYou, state.hammer === 'you');
   drawStoneDots(ctx, x + 18, y + 34, 'foe', state.leftFoe, state.hammer === 'foe');
-  y += 84;
+  y += 78;
   if (state.sittingText) {
     ctx.fillStyle = '#123f63';
     roundRect(ctx, x + 14, y - 24, 244, 44, 10);
@@ -73,30 +84,61 @@ function drawPanel(ctx, state) {
     ctx.fillStyle = '#ffe082';
     ctx.fillText(state.sittingText, x + 26, y + 5);
   }
-  y += 42;
+  y += 38;
   // Furrow forecast: the sheet's memory, counted where the player plans.
-  ctx.font = '800 14px system-ui, sans-serif';
+  ctx.font = '900 16px system-ui, sans-serif';
   ctx.fillStyle = '#7fd4ff';
-  ctx.fillText(`GLIDE FURROWS LAID: ${state.furrows ? state.furrows.length : 0}`, x + 18, y);
-  y += 24;
-  // End-by-end scoreboard in the sport's own spirit.
-  ctx.font = '800 15px system-ui, sans-serif';
+  const laid = state.furrows ? state.furrows.length : 0;
+  ctx.fillText(`FURROWS LAID: ${laid}`, x + 18, y);
+  if (state.lastGrade) {
+    ctx.fillStyle = '#ffd23f';
+    roundRect(ctx, x + 178, y - 19, 80, 26, 8);
+    ctx.fill();
+    ctx.fillStyle = '#231a00';
+    ctx.font = '900 14px system-ui, sans-serif';
+    ctx.fillText(`GRADE ${state.lastGrade}`, x + 186, y);
+  }
+  y += 10;
+  // Lane meter: how much of the sheet the furrows own this end.
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  roundRect(ctx, x + 18, y, 236, 12, 6);
+  ctx.fill();
+  ctx.fillStyle = '#40c4ff';
+  roundRect(ctx, x + 18, y, Math.min(236, laid * 14), 12, 6);
+  ctx.fill();
+  y += 27;
+  // Club ladder: eight skips, beaten ones filled gold.
+  ctx.font = '800 14px system-ui, sans-serif';
   ctx.fillStyle = '#ffffff';
+  ctx.fillText('CLUB LADDER', x + 18, y);
+  SKIPS.forEach((k, i) => {
+    const cx = x + 116 + i * 15;
+    ctx.beginPath();
+    ctx.arc(cx, y - 5, 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = (state.beatenSkips || []).includes(k.id) ? '#ffd23f' : 'rgba(255,255,255,0.18)';
+    ctx.fill();
+  });
+  ctx.fillStyle = '#ffe082';
+  ctx.fillText(`${(state.beatenSkips || []).length}/8`, x + 116 + 8 * 15 + 2, y);
+  y += 22;
+  // End-by-end scoreboard in the sport's own spirit.
+  ctx.font = '800 13px system-ui, sans-serif';
+  ctx.fillStyle = '#9fd0ee';
   ctx.fillText('SCORE BY END', x + 18, y);
-  y += 24;
+  y += 20;
   ctx.font = '700 17px system-ui, monospace';
   ctx.fillStyle = TEAM_STYLE.you.main;
   ctx.fillText(`YOU   ${scoreboardLine(state.ends, 'you') || '—'}`, x + 18, y);
   y += 26;
   ctx.fillStyle = TEAM_STYLE.foe.main;
   ctx.fillText(`${state.foeShort.padEnd(5)} ${scoreboardLine(state.ends, 'foe') || '—'}`, x + 18, y);
-  y += 36;
+  y += 30;
   ctx.font = '800 15px system-ui, sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.fillText('SHOT CALL  (keys 1-8)', x + 18, y);
-  y += 10;
+  y += 8;
   for (const call of state.shotCalls) {
-    y += 21;
+    y += 19.5;
     const active = call.id === state.callId;
     if (active) {
       ctx.fillStyle = '#ffd23f';

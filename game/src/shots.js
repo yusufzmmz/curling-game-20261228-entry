@@ -12,9 +12,9 @@ function stoneAt(team, name, x, y, angle) {
   return s;
 }
 
-function furrowLane(points, r) {
+function furrowLane(points, r, team) {
   const out = [];
-  for (const [x, y] of points) out.push({ x, y, r });
+  for (const [x, y] of points) out.push({ x, y, r, team: team || 'you' });
   return out;
 }
 
@@ -52,12 +52,14 @@ export function setupCover(state) {
   state.phase = 'sliding';
   state.leftYou = 1;
   state.leftFoe = 0;
-  state.furrows = furrowLane(
-    [[300, 352], [360, 358], [420, 366], [480, 374], [540, 380], [600, 386], [660, 390], [720, 392]],
-    46,
-  );
-  state.brush = { x: 636, y: 398, angle: -0.25, active: true, visible: true };
-  state.statusLine = 'Last stone, hammer in hand: take-out on line, furrow carrying it.';
+  state.furrows = [
+    ...furrowLane([[210, 300], [300, 312], [390, 326], [480, 340], [570, 352], [660, 360], [740, 366]], 42, 'foe'),
+    ...furrowLane([[190, 452], [280, 440], [370, 428], [460, 416], [540, 406], [610, 398], [680, 394], [745, 392]], 46, 'you'),
+  ];
+  state.brush = { x: 636, y: 398, angle: -0.25, active: true, visible: true, phase: 1.2 };
+  state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox'];
+  state.lastGrade = 'A';
+  state.statusLine = 'Last stone, hammer in hand — the furrow carries the take-out.';
   state.callout = 'TAKE-OUT ON LINE!';
   state.calloutT = 2;
   state.sittingText = 'RIVAL SITTING 1';
@@ -73,6 +75,7 @@ export function setupMenu(state) {
   state.sheetIndex = 1;
   state.broomIndex = 3;
   state.totalStars = 17;
+  state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox'];
   state.frozen = true;
 }
 
@@ -107,11 +110,11 @@ export function setupSteal(state) {
   draw.vy = -38;
   draw.trail = [];
   for (let i = 0; i < 24; i++) draw.trail.push({ x: 668 - i * 14, y: 448 + i * 2.2 });
-  state.brush = { x: 716, y: 442, angle: 0.35, active: true, visible: true };
-  state.furrows = furrowLane(
-    [[320, 486], [400, 478], [480, 470], [560, 462], [640, 454], [700, 440], [750, 424]],
-    48,
-  );
+  state.brush = { x: 716, y: 442, angle: 0.35, active: true, visible: true, phase: 2.6 };
+  state.furrows = [
+    ...furrowLane([[230, 330], [330, 338], [430, 346], [530, 354], [630, 360], [720, 366]], 42, 'foe'),
+    ...furrowLane([[200, 512], [300, 500], [400, 488], [500, 476], [590, 464], [660, 452], [720, 438], [765, 424]], 48, 'you'),
+  ];
   state.statusLine = 'End 8, no hammer: sweep the draw in and steal the match.';
   state.callout = 'STEAL INCOMING +2';
   state.sittingText = 'YOU SITTING 2';
