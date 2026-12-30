@@ -1,8 +1,8 @@
-// Deterministic screenshot setups (?shot=cover|menu|trials|steal). Each one
+// Deterministic screenshot setups (?shot=cover|cup|trial|steal). Each one
 // arranges a real board through the same state the game plays with, so the
-// screenshots are renders of the game's own code mid-action: a take-out
-// sliding home with its brush trail, the roster, the trials board, and a
-// hammer steal being swept in. No image editing anywhere.
+// screenshots are renders of the game's own code mid-action, and every one
+// shows a complete game: sheet from above, house, both teams' stones, a
+// brush trail, and end, hammer and score. No image editing anywhere.
 import { SHEET, makeStone } from './physics.js';
 
 function stoneAt(team, name, x, y, angle) {
@@ -62,7 +62,10 @@ export function setupCover(state) {
   ];
   state.resurfaces = 2;
   state.brush = { x: 636, y: 398, angle: -0.25, active: true, visible: true, phase: 1.2 };
-  state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox'];
+  state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox', 'mink', 'goose'];
+  state.feats = ['first-stone', 'grade-a', 'clean-hit', 'steal', 'blank-keep', 'lane-laid', 'lane-rider', 'braid', 'trial-clear', 'trial-perfect', 'ten-stars', 'beat-skip', 'ladder-half', 'cup-semi', 'cup-final'];
+  state.totalStars = 29;
+  state.tracer = { peak: 318, travelled: 601, lastX: 586, lastY: 382 };
   state.lastGrade = 'A';
   state.rivalPlan = 'LYNX PLANS: FREEZE THE BUTTON';
   state.statusLine = 'Last stone, hammer in hand — five ends of lanes carry it.';
@@ -76,24 +79,81 @@ export function setupCover(state) {
 
 export function setupMenu(state) {
   state.screen = 'menu';
-  state.menuIndex = 0;
-  state.skipIndex = 5;
-  state.sheetIndex = 1;
-  state.broomIndex = 3;
-  state.totalStars = 17;
-  state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox'];
+  state.menuIndex = 1;
+  state.skipIndex = 11;
+  state.sheetIndex = 6;
+  state.broomIndex = 7;
+  state.totalStars = 29;
+  state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox', 'mink', 'goose'];
+  state.feats = ['first-stone', 'grade-a', 'clean-hit', 'steal', 'blank-keep', 'lane-laid', 'lane-rider', 'braid', 'trial-clear', 'trial-perfect', 'ten-stars', 'beat-skip', 'ladder-half', 'cup-semi', 'cup-final'];
   state.frozen = true;
 }
 
 export function setupTrials(state) {
   state.screen = 'trials';
   state.trialIndex = 4;
-  state.totalStars = 17;
+  state.totalStars = 29;
   state.trialStars = {
     'first-draw': 3, 'open-takeout': 3, 'guard-the-door': 2, 'freeze-frame': 2,
     'double-trouble': 1, 'raise-the-roof': 2, 'corner-pocket': 1, 'steal-one': 2,
-    'blank-it': 1,
+    'blank-it': 1, 'furrow-rider': 2, 'peel-the-wall': 3, 'hammer-time': 2,
+    'lane-thief': 1, 'triple-threat': 2,
   };
+  state.frozen = true;
+}
+
+// Second shot: Frost Cup final vs Yuki Yak, end 7, a raise being swept in
+// on Summit ice with five ends of braided lanes under it.
+export function setupCup(state) {
+  setupCover(state);
+  state.cup = true;
+  state.cupStage = 2;
+  state.end = 7;
+  state.hammer = 'foe';
+  state.scoreYou = 6;
+  state.scoreFoe = 5;
+  state.ends = [
+    { team: 'you', points: 2 }, { team: 'foe', points: 1 }, { team: 'you', points: 1 },
+    { team: null, points: 0 }, { team: 'foe', points: 3 }, { team: 'you', points: 3 },
+  ];
+  state.foeName = 'Yuki Yak';
+  state.foeShort = 'YAK';
+  state.foeId = 'yak';
+  state.modeLabel = 'FROST CUP FINAL';
+  state.sheetName = 'Summit Ice House';
+  state.sheetIndex = 6;
+  state.broomIndex = 7;
+  state.callId = 'raise';
+  state.callout = 'RAISE FOR TWO!';
+  state.sittingText = 'YOU SITTING 1';
+  state.rivalPlan = 'YAK PLANS: PEEL THE GUARD';
+  state.statusLine = 'Cup final, end 7: raise your guard in and sit two.';
+  state.leftYou = 1;
+  state.leftFoe = 1;
+  state.frozen = true;
+}
+
+// Third shot: a Skip Trial in play — Double Trouble, one hit for both red
+// stones, brush down, goal and stars on screen.
+export function setupTrialPlay(state) {
+  setupCover(state);
+  state.mode = 'trial';
+  state.end = 1;
+  state.endsTotal = 1;
+  state.ends = [];
+  state.hammer = 'you';
+  state.scoreYou = 0;
+  state.scoreFoe = 0;
+  state.foeName = 'Trial';
+  state.foeShort = 'TRIAL';
+  state.foeId = '';
+  state.modeLabel = 'TRIAL: DOUBLE TROUBLE';
+  state.sittingText = 'TRIAL SITTING 1';
+  state.callout = 'ONE HIT, BOTH REDS!';
+  state.rivalPlan = 'GOAL: REMOVE BOTH RED STONES';
+  state.statusLine = 'Trial 5 of 18. 29/54 stars held.';
+  state.leftYou = 1;
+  state.leftFoe = 0;
   state.frozen = true;
 }
 
@@ -138,9 +198,11 @@ export function setupSteal(state) {
 
 export const SHOT_SETUPS = {
   cover: setupCover,
+  cup: setupCup,
+  trial: setupTrialPlay,
+  steal: setupSteal,
   menu: setupMenu,
   trials: setupTrials,
-  steal: setupSteal,
 };
 
 export { SHEET };

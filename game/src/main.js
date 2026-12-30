@@ -3,7 +3,8 @@
 // ghost prediction, deliver, sweep while it slides (laying glide furrows),
 // then the rival skip answers with a shot of its own.
 import { SKIPS, SHEETS, BROOMS, SHOT_CALLS, STONE_NAMES } from './data-skips.js';
-import { TRIALS } from './data-trials.js';
+import { TRIALS, CUP_ROUNDS } from './data-trials.js';
+import { FEATS, featName } from './data-feats.js';
 import { SHEET, makeStone, stepStones, predictStop, stoneSpeed, inHouse } from './physics.js';
 import { scoreEnd, sitting, nextHammer, guardSnapshot, gradeTrial, recordEndStats, hammerEfficiency, ladderProgress, STONES_PER_END } from './match.js';
 import { chooseShot } from './ai.js';
@@ -46,9 +47,18 @@ const state = {
   endTitle: '', endLine: '', duelNames: ['Player 1', 'Player 2'],
   stats: { steals: 0, blanks: 0, hammerEnds: 0, hammerScores: 0 },
   beatenSkips: [], foeId: 'otter', lastGrade: '', rivalPlan: '', resurfaces: 2,
+  feats: [], cup: false, cupStage: 0, cupNext: false, foeAliveAtDeliver: 0, tracer: null,
 };
 
+// Award a named feat once, from the real event that earns it.
+function awardFeat(id) {
+  if (state.feats.includes(id)) return;
+  state.feats.push(id);
+  say(`Feat earned: ${featName(id)} (${state.feats.length}/${FEATS.length}).`);
+}
+
 function skip() { return SKIPS[state.skipIndex]; }
+function vsAi() { return state.mode === 'match' || state.mode === 'doubles'; }
 function ice() { return SHEETS[state.sheetIndex]; }
 function broom() { return BROOMS[state.broomIndex]; }
 function call() { return SHOT_CALLS.find((c) => c.id === state.callId); }
@@ -63,7 +73,13 @@ function shout(text) {
 }
 
 // ---- match setup -----------------------------------------------------------
-function startMatch(mode) {
+function startMatch(mode, keepCup) {
+  if (!keepCup) state.cup = false;
+  state.cupNext = false;
+  if (state.cup) {
+    const round = CUP_ROUNDS[state.cupStage];
+    state.skipIndex = SKIPS.findIndex((k) => k.id === round.skipId);
+  }
   state.mode = mode;
   state.endsTotal = mode === 'duel' ? 6 : 8;
   state.end = 1;
@@ -79,17 +95,29 @@ function startMatch(mode) {
   state.lastGrade = '';
   state.foeShort = mode === 'duel' ? 'P2' : skip().crest;
   state.sheetName = ice().name;
-  state.modeLabel = mode === 'duel' ? 'HOT-SEAT DUEL' : `vs ${skip().name.toUpperCase()}`;
+  state.modeLabel = mode === 'duel' ? 'HOT-SEAT DUEL'
+    : mode === 'doubles' ? `MIXED DOUBLES vs ${skip().crest}`
+    : state.cup ? `FROST CUP ${CUP_ROUNDS[state.cupStage].name.toUpperCase()}`
+    : `vs ${skip().name.toUpperCase()}`;
   startEnd();
   state.screen = 'play';
 }
 
 function startEnd() {
   state.stones = [];
+  // Mixed doubles: each end opens with a pre-placed centre guard for the
+  // hammer team and a counter in the house for the other, 5 stones a side.
+  if (state.mode === 'doubles') {
+    const guard = makeStone(state.hammer, 'Guard', SHEET.houseX - 195, SHEET.houseY);
+    guard.delivered = true;
+    const counter = makeStone(state.hammer === 'you' ? 'foe' : 'you', 'Counter', SHEET.houseX + 40, SHEET.houseY - 30);
+    counter.delivered = true;
+    state.stones = [guard, counter];
+  }
   // Sheet memory: last end's lanes fade but stay. Only a resurface wipes.
   state.furrows = state.end > 1 ? ageFurrows(state.furrows) : [];
-  state.leftYou = STONES_PER_END;
-  state.leftFoe = STONES_PER_END;
+  state.leftYou = state.mode === 'doubles' ? 5 : STONES_PER_END;
+  state.leftFoe = state.mode === 'doubles' ? 5 : STONES_PER_END;
   state.thrownThisEnd = 0;
   // Team without hammer throws first.
   state.turn = state.hammer === 'you' ? 'foe' : 'you';
@@ -97,7 +125,7 @@ function startEnd() {
   resetAim();
   say(`End ${state.end}. ${state.hammer === 'you' ? 'You hold' : `${state.foeName} holds`} the hammer. ${state.turn === 'you' ? 'Your stone.' : `${state.foeName} to throw.`}`);
   refreshSitting();
-  if (state.turn === 'foe' && state.mode === 'match') state.aiTimer = 1.1;
+  if (state.turn === 'foe' && vsAi()) state.aiTimer = 1.1;
 }
 
 function startTrial(index) {
@@ -203,7 +231,10 @@ function deliver(team, angle, weight, spin) {
   stone.moving = true;
   stone.delivered = true;
   stone.swept = 0;
+  state.tracer = { peak: 0, travelled: 0, lastX: stone.x, lastY: stone.y };
   state.guardWatch = guardSnapshot(state.stones, state.thrownThisEnd, team);
+  state.foeAliveAtDeliver = state.stones.filter((s) => s.team === 'foe' && !s.removed).length;
+  if (team === 'you') awardFeat('first-stone');
   state.stones.push(stone);
   state.activeStone = stone;
   state.phase = 'sliding';
@@ -272,6 +303,19 @@ function onStonesRest() {
   if (stone && stone.team === 'you' && !stone.removed && state.mode !== 'lab') {
     const d = Math.hypot(stone.x - SHEET.houseX, stone.y - SHEET.houseY);
     state.lastGrade = d < 46 ? 'A' : d < 100 ? 'B' : d < SHEET.houseR ? 'C' : 'D';
+    if (state.lastGrade === 'A') awardFeat('grade-a');
+    if (d < 18) awardFeat('button-kiss');
+    const foeGone = state.foeAliveAtDeliver - state.stones.filter((s) => s.team === 'foe' && !s.removed).length;
+    if (foeGone >= 1) awardFeat('clean-hit');
+    if (foeGone >= 2) awardFeat('double');
+    const sitNow = sitting(state.stones);
+    if (stone.x > SHEET.hogX && stone.x < SHEET.teeX - 60 && sitNow && sitNow.team === 'you') awardFeat('guard-set');
+    const nearFoe = state.stones.some((s) => s.team === 'foe' && !s.removed && Math.hypot(s.x - stone.x, s.y - stone.y) < 42);
+    if (nearFoe && sitNow && sitNow.team === 'you' && inHouse(stone)) awardFeat('freeze');
+    const laneNear = (team, aged) => state.furrows.some((f) => f.team === team && (!aged || (f.age || 0) >= 1)
+      && Math.hypot(f.x - stone.x, f.y - stone.y) < 70);
+    if (sitNow && sitNow.team === 'you' && laneNear('you', true)) awardFeat('lane-rider');
+    if (laneNear('you', false) && laneNear('foe', false)) awardFeat('braid');
   }
   state.activeStone = null;
   state.brush.visible = false;
@@ -290,7 +334,7 @@ function onStonesRest() {
   if (state.turn === 'foe' && state.leftFoe <= 0) state.turn = 'you';
   state.phase = 'aim';
   resetAim();
-  if (state.turn === 'foe' && state.mode === 'match') {
+  if (state.turn === 'foe' && vsAi()) {
     state.aiTimer = 1.15;
     say(`${state.foeName} studies the house…`);
   } else {
@@ -311,11 +355,16 @@ function finishEnd() {
   say(blank
     ? `Blank end. ${state.hammer === 'you' ? 'You keep' : `${state.foeName} keeps`} the hammer.`
     : `${result.team === 'you' ? 'You score' : `${state.foeName} scores`} ${result.points}. Score ${state.scoreYou}–${state.scoreFoe}.`);
+  if (result.team === 'you' && state.hammer === 'foe') awardFeat('steal');
+  if (blank && state.hammer === 'you') awardFeat('blank-keep');
+  if (result.team === 'you' && state.hammer === 'you' && result.points >= 2) awardFeat('hammer-two');
+  if (result.team === 'you' && state.hammer === 'you' && result.points >= 3) awardFeat('hammer-three');
+  if (memoryDepth(state.furrows) >= 5) awardFeat('memory-five');
   recordEndStats(state.stats, state.hammer, result);
   state.hammer = nextHammer(state.hammer, result.team);
   state.phase = 'endPause';
   state.endTimer = 7;
-  if (state.end < state.endsTotal && state.mode === 'match') {
+  if (state.end < state.endsTotal && vsAi()) {
     say(`Sheet memory is ${memoryDepth(state.furrows)} end(s) deep. Press R to RESURFACE (${state.resurfaces} left) and wipe every lane, or Enter to play on the remembered ice.`);
   }
 }
@@ -324,16 +373,42 @@ function finishMatch() {
   const youWon = state.scoreYou > state.scoreFoe;
   const tied = state.scoreYou === state.scoreFoe;
   state.endTitle = tied ? 'DEAD LEVEL' : youWon ? 'YOU TAKE THE MATCH!' : `${state.foeName.toUpperCase()} WINS`;
-  if (youWon && state.mode === 'match' && !state.beatenSkips.includes(skip().id)) {
+  if (youWon && vsAi() && !state.beatenSkips.includes(skip().id)) {
     state.beatenSkips.push(skip().id);
+  }
+  if (youWon && vsAi()) {
+    awardFeat('beat-skip');
+    if (state.beatenSkips.length >= 6) awardFeat('ladder-half');
+  }
+  if (state.cup && youWon && state.cupStage < CUP_ROUNDS.length - 1) {
+    awardFeat(state.cupStage === 0 ? 'cup-semi' : 'cup-final');
+    state.cupNext = true;
+    state.endTitle = `${CUP_ROUNDS[state.cupStage].name.toUpperCase()} WON!`;
+  } else if (state.cup && youWon) {
+    awardFeat('cup-holder');
+    state.endTitle = 'FROST CUP HOLDER!';
+    state.cup = false;
+  } else if (state.cup && !youWon) {
+    state.cup = false;
   }
   const ladder = ladderProgress(state.beatenSkips, SKIPS).filter((r) => r.beaten).length;
   state.endLine = tied
     ? 'Honours shared on the sheet. One more end would settle it — press Enter for a rematch.'
     : youWon
-      ? `You read the furrows better and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/8 skips beaten.`
+      ? `You read the furrows better and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/12 skips beaten. Feats ${state.feats.length}/24.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
       : `${state.foeName} (${skip().style}) took the key ends. Sweep earlier lanes, guard your shot stone, and steal without hammer.`;
   state.screen = 'matchEnd';
+}
+
+// After a match: a won cup round advances the bracket, anything else
+// rematches the same mode.
+function advanceAfterMatch() {
+  if (state.cup && state.cupNext) {
+    state.cupStage++;
+    startMatch('match', true);
+    return;
+  }
+  startMatch(state.mode === 'duel' ? 'duel' : 'match');
 }
 
 function trialRest() {
@@ -351,6 +426,9 @@ function trialRest() {
     state.trialStars[state.trial.id] = grade.stars;
     state.totalStars = Object.values(state.trialStars).reduce((a, b) => a + b, 0);
   }
+  if (grade.stars > 0) awardFeat('trial-clear');
+  if (grade.stars === 3) awardFeat('trial-perfect');
+  if (state.totalStars >= 10) awardFeat('ten-stars');
   shout(grade.stars ? `${'★'.repeat(grade.stars)} TRIAL ${grade.stars === 3 ? 'PERFECT' : 'CLEARED'}` : 'TRIAL MISSED');
   if (grade.stars) scoreChime(grade.stars);
   say(`${grade.verdict} Press R to retry, T for the trials board, Esc for menu.`);
@@ -371,14 +449,19 @@ function update(dt) {
   if (state.calloutT > 0) state.calloutT -= dt;
   state.brush.phase = (state.brush.phase || 0) + dt * 14;
   if (state.screen !== 'play') return;
-  if (state.phase === 'aim' && state.turn === 'foe' && state.mode === 'match') {
+  if (state.phase === 'aim' && state.turn === 'foe' && vsAi()) {
     state.aiTimer -= dt;
     if (state.aiTimer <= 0) aiDeliver();
   }
   if (state.phase === 'endPause') {
     state.endTimer -= dt;
     if (state.endTimer <= 0) {
-      if (state.end >= state.endsTotal) finishMatch();
+      if (state.end >= state.endsTotal && state.scoreYou === state.scoreFoe && vsAi()) {
+        state.endsTotal++;
+        state.end++;
+        shout('EXTRA END — WINNER TAKES IT!');
+        startEnd();
+      } else if (state.end >= state.endsTotal) finishMatch();
       else { state.end++; startEnd(); }
     }
     return;
@@ -386,8 +469,8 @@ function update(dt) {
   const anyMoving = state.stones.some((s) => s.moving && !s.removed);
   if (anyMoving) {
     const sweeping = (state.sweepHeld || state.mouse.down) &&
-      (state.mode !== 'match' || (state.activeStone && state.activeStone.team === 'you'));
-    const aiSweeping = state.mode === 'match' && state.activeStone && state.activeStone.team === 'foe';
+      (!vsAi() || (state.activeStone && state.activeStone.team === 'you'));
+    const aiSweeping = vsAi() && state.activeStone && state.activeStone.team === 'foe';
     let sweep = null;
     if (sweeping && state.activeStone) {
       state.brush.visible = true;
@@ -422,6 +505,13 @@ function update(dt) {
       }
       if (ev.type === 'out') say(`${ev.stone.name} slides out of play.`);
     }
+    if (state.tracer && state.activeStone) {
+      const sp = stoneSpeed(state.activeStone);
+      state.tracer.peak = Math.max(state.tracer.peak, sp);
+      state.tracer.travelled += Math.hypot(state.activeStone.x - state.tracer.lastX, state.activeStone.y - state.tracer.lastY);
+      state.tracer.lastX = state.activeStone.x;
+      state.tracer.lastY = state.activeStone.y;
+    }
     const fastest = Math.max(0, ...state.stones.map(stoneSpeed));
     setRumble(fastest);
     refreshSitting();
@@ -439,6 +529,7 @@ function layFurrow(x, y) {
   const last = state.furrows[state.furrows.length - 1];
   if (last && Math.hypot(x - last.x, y - last.y) < 16) return;
   state.furrows.push({ x, y, r: broom().width, team: state.activeStone ? state.activeStone.team : state.turn, age: 0, strength: 1 });
+  if (state.activeStone && state.activeStone.team === 'you') awardFeat('lane-laid');
   if (state.furrows.length > 420) state.furrows.shift();
 }
 
@@ -450,7 +541,7 @@ function draw() {
   if (state.screen === 'matchEnd') return drawMatchEnd(ctx, state);
   const view = {
     ...state,
-    aim: state.phase === 'aim' && (state.mode !== 'match' || state.turn === 'you') ? currentAim() : null,
+    aim: state.phase === 'aim' && (!vsAi() || state.turn === 'you') ? currentAim() : null,
     shotCalls: SHOT_CALLS,
     forecast: forecastEnd(state),
     controlsLine: state.phase === 'sliding'
@@ -486,8 +577,8 @@ canvas.addEventListener('mousedown', (ev) => {
   state.mouse.down = true;
   if (state.screen === 'menu') return menuClick(p);
   if (state.screen === 'trials') return trialsClick(p);
-  if (state.screen === 'matchEnd') return startMatch(state.mode === 'duel' ? 'duel' : 'match');
-  if (state.phase === 'aim' && (state.mode !== 'match' || state.turn === 'you')) humanDeliver();
+  if (state.screen === 'matchEnd') return advanceAfterMatch();
+  if (state.phase === 'aim' && (!vsAi() || state.turn === 'you')) humanDeliver();
 });
 window.addEventListener('mouseup', () => { state.mouse.down = false; });
 canvas.addEventListener('wheel', (ev) => {
@@ -497,29 +588,31 @@ canvas.addEventListener('wheel', (ev) => {
 
 function menuClick(p) {
   uiClick();
-  for (let i = 0; i < 4; i++) {
-    const x = 44 + i * 306;
-    if (p.x >= x && p.x <= x + 288 && p.y >= 148 && p.y <= 266) return startMode(i);
+  for (let i = 0; i < 6; i++) {
+    const x = 44 + i * 204;
+    if (p.x >= x && p.x <= x + 192 && p.y >= 140 && p.y <= 244) return startMode(i);
   }
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 12; i++) {
     const x = 44 + (i % 4) * 306;
-    const y = 336 + Math.floor(i / 4) * 108;
-    if (p.x >= x && p.x <= x + 288 && p.y >= y && p.y <= y + 94) state.skipIndex = i;
+    const y = 322 + Math.floor(i / 4) * 86;
+    if (p.x >= x && p.x <= x + 288 && p.y >= y && p.y <= y + 76) state.skipIndex = i;
   }
 }
 function trialsClick(p) {
   uiClick();
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 18; i++) {
     const x = 44 + (i % 3) * 410;
-    const y = 138 + Math.floor(i / 3) * 132;
-    if (p.x >= x && p.x <= x + 392 && p.y >= y && p.y <= y + 116) return startTrial(i);
+    const y = 132 + Math.floor(i / 3) * 92;
+    if (p.x >= x && p.x <= x + 392 && p.y >= y && p.y <= y + 82) return startTrial(i);
   }
 }
 function startMode(i) {
   state.menuIndex = i;
   if (i === 0) startMatch('match');
-  else if (i === 1) state.screen = 'trials';
-  else if (i === 2) startMatch('duel');
+  else if (i === 1) { state.cup = true; state.cupStage = 0; startMatch('match', true); }
+  else if (i === 2) state.screen = 'trials';
+  else if (i === 3) startMatch('duel');
+  else if (i === 4) startMatch('doubles');
   else startLab();
 }
 
@@ -528,40 +621,41 @@ window.addEventListener('keydown', (ev) => {
   const k = ev.key.toLowerCase();
   if (k === ' ') {
     ev.preventDefault();
-    if (state.screen === 'play' && state.phase === 'aim' && (state.mode !== 'match' || state.turn === 'you')) humanDeliver();
+    if (state.screen === 'play' && state.phase === 'aim' && (!vsAi() || state.turn === 'you')) humanDeliver();
     else state.sweepHeld = true;
     return;
   }
   if (state.screen === 'menu') {
-    if (k === 'arrowleft') state.skipIndex = (state.skipIndex + 7) % 8;
-    if (k === 'arrowright') state.skipIndex = (state.skipIndex + 1) % 8;
-    if (k === 'arrowup') state.menuIndex = (state.menuIndex + 3) % 4;
-    if (k === 'arrowdown') state.menuIndex = (state.menuIndex + 1) % 4;
+    if (k === 'arrowleft') state.skipIndex = (state.skipIndex + 11) % 12;
+    if (k === 'arrowright') state.skipIndex = (state.skipIndex + 1) % 12;
+    if (k === 'arrowup') state.menuIndex = (state.menuIndex + 5) % 6;
+    if (k === 'arrowdown') state.menuIndex = (state.menuIndex + 1) % 6;
     if (k === 's') state.sheetIndex = (state.sheetIndex + 1) % SHEETS.length;
     if (k === 'b') state.broomIndex = (state.broomIndex + 1) % BROOMS.length;
-    if (['1', '2', '3', '4'].includes(k)) startMode(Number(k) - 1);
+    if (['1', '2', '3', '4', '5', '6'].includes(k)) startMode(Number(k) - 1);
     if (k === 'enter') startMode(state.menuIndex);
     return;
   }
   if (state.screen === 'trials') {
     if (k === 'escape') state.screen = 'menu';
-    if (k === 'arrowright') state.trialIndex = (state.trialIndex + 1) % 12;
-    if (k === 'arrowleft') state.trialIndex = (state.trialIndex + 11) % 12;
-    if (k === 'arrowdown') state.trialIndex = (state.trialIndex + 3) % 12;
-    if (k === 'arrowup') state.trialIndex = (state.trialIndex + 9) % 12;
+    if (k === 'arrowright') state.trialIndex = (state.trialIndex + 1) % 18;
+    if (k === 'arrowleft') state.trialIndex = (state.trialIndex + 17) % 18;
+    if (k === 'arrowdown') state.trialIndex = (state.trialIndex + 3) % 18;
+    if (k === 'arrowup') state.trialIndex = (state.trialIndex + 15) % 18;
     if (k === 'enter') startTrial(state.trialIndex);
     return;
   }
   if (state.screen === 'matchEnd') {
-    if (k === 'enter') startMatch(state.mode === 'duel' ? 'duel' : 'match');
+    if (k === 'enter') advanceAfterMatch();
     if (k === 'escape') state.screen = 'menu';
     return;
   }
   // Play screen.
   if (k === 'escape') { state.screen = 'menu'; return; }
-  if (state.phase === 'endPause' && k === 'r' && state.resurfaces > 0 && state.mode === 'match') {
+  if (state.phase === 'endPause' && k === 'r' && state.resurfaces > 0 && vsAi()) {
     state.furrows = resurfaceSheet();
     state.resurfaces--;
+    awardFeat('resurface');
     shout('SHEET RESURFACED — MEMORY WIPED!');
     say(`Fresh pebble. Every lane is gone (${state.resurfaces} resurface(s) left).`);
     state.endTimer = Math.min(state.endTimer, 1.6);

@@ -1,4 +1,4 @@
-// Twelve structured trials. Each one seeds a real end position (stones listed
+// Eighteen structured trials. Each one seeds a real end position (stones listed
 // as [team, x, y] in sheet pixels, house centre at 790,390) and a goal the
 // scorer in match.js can check after the player's stones come to rest.
 // stars: [one-star, two-star, three-star] thresholds on the goal metric.
@@ -15,13 +15,28 @@ export const TRIALS = [
   { id: 'furrow-rider', name: 'Furrow Rider', goal: 'Sweep a furrow, then ride it to the button', metric: 'closest', stones: [['foe', 830, 430]], throws: 2, stars: [90, 45, 18] },
   { id: 'peel-the-wall', name: 'Peel the Wall', goal: 'Peel the centre guard clean away', metric: 'remove', stones: [['foe', 660, 390], ['foe', 790, 390]], throws: 1, stars: [1, 1, 1] },
   { id: 'hammer-time', name: 'Hammer Time', goal: 'With last stone, score two or more', metric: 'score', stones: [['you', 748, 352], ['foe', 818, 410], ['you', 852, 338]], throws: 1, stars: [1, 2, 3] },
+  { id: 'lane-thief', name: 'Lane Thief', goal: 'Sweep a lane, ride it in, finish shot', metric: 'closest', stones: [['foe', 798, 398], ['you', 700, 470]], throws: 2, stars: [85, 42, 16] },
+  { id: 'triple-threat', name: 'Triple Threat', goal: 'Score three against a crowded house', metric: 'score', stones: [['you', 760, 360], ['you', 824, 420], ['foe', 800, 392]], throws: 1, stars: [1, 2, 3] },
+  { id: 'guard-wall', name: 'Guard Wall', goal: 'Rest a guard in front of your shot stone', metric: 'guard', stones: [['you', 788, 392], ['foe', 712, 330], ['foe', 712, 452]], throws: 1, stars: [120, 70, 35] },
+  { id: 'double-peel', name: 'Double Peel', goal: 'Remove both red stones with one hit', metric: 'remove2', stones: [['foe', 778, 384], ['foe', 806, 402], ['you', 850, 330]], throws: 1, stars: [1, 2, 2] },
+  { id: 'button-or-bust', name: 'Button or Bust', goal: 'Finish closest to the button', metric: 'closest', stones: [['foe', 796, 386], ['foe', 762, 424]], throws: 1, stars: [70, 32, 12] },
+  { id: 'cup-point', name: 'Cup Point', goal: 'Without hammer, finish the end scoring', metric: 'score', stones: [['foe', 790, 390], ['you', 744, 446], ['foe', 846, 344]], throws: 2, stars: [1, 1, 2] },
 ];
 
 export const MODES = [
-  { id: 'match', name: 'Championship Match', blurb: '8 ends vs a named skip. Hammer, steals, blanks.' },
-  { id: 'trials', name: 'Skip Trials', blurb: '12 set positions. Earn up to 36 stars.' },
+  { id: 'match', name: 'Championship', blurb: '8 ends vs a named skip.' },
+  { id: 'cup', name: 'Frost Cup', blurb: 'Quarter, semi, final. Lose and out.' },
+  { id: 'trials', name: 'Skip Trials', blurb: '18 set positions. Earn up to 54 stars.' },
   { id: 'duel', name: 'Hot-seat Duel', blurb: 'Two humans, one sheet, 6 ends.' },
-  { id: 'lab', name: 'Shot Lab', blurb: 'Endless practice: weight, curl and furrows.' },
+  { id: 'doubles', name: 'Mixed Doubles', blurb: '5 stones, pre-placed guard.' },
+  { id: 'lab', name: 'Shot Lab', blurb: 'Practice weight and curl.' },
+];
+
+// Frost Cup bracket: three seeded skips, harder each round, 8 ends each.
+export const CUP_ROUNDS = [
+  { name: 'Quarter-final', skipId: 'heron' },
+  { name: 'Semi-final', skipId: 'raven' },
+  { name: 'Final', skipId: 'yak' },
 ];
 
 export const HOW_TO = [

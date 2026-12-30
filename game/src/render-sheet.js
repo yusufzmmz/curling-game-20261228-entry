@@ -237,8 +237,8 @@ function drawBoards(ctx, state) {
     ctx.fillText(text, x, SHEET.top - 8);
   }
   ctx.fillStyle = 'rgba(174,230,255,0.9)';
-  ctx.fillText('8 SKIPS · 12 TRIALS · 36 STARS', 60, SHEET.bottom + 18);
-  ctx.fillText('THE SHEET REMEMBERS · RESURFACE TWICE', 560, SHEET.bottom + 18);
+  ctx.fillText('12 SKIPS · 18 TRIALS · 54 STARS · 24 FEATS', 60, SHEET.bottom + 18);
+  ctx.fillText('FROST CUP · SHEET REMEMBERS · RESURFACE x2', 560, SHEET.bottom + 18);
 }
 
 // While a stone slides: dotted line of travel to the called target, so the

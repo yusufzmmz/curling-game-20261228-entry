@@ -13,6 +13,10 @@ const SPECIES = {
   lynx:   { fur: '#b08954', muzzle: '#efe0c8', ears: 'tuft',  mark: 'spots' },
   raven:  { fur: '#33393f', muzzle: '#191d20', ears: 'none',  mark: 'beak' },
   bear:   { fur: '#7a5230', muzzle: '#d9b98c', ears: 'round', mark: 'brow' },
+  mink:   { fur: '#4e342e', muzzle: '#d7ccc8', ears: 'round', mark: 'whiskers' },
+  goose:  { fur: '#eceff1', muzzle: '#fb8c00', ears: 'none',  mark: 'beak' },
+  stoat:  { fur: '#f5f0e6', muzzle: '#d9c1a3', ears: 'round', mark: 'spots' },
+  yak:    { fur: '#5d4037', muzzle: '#bcaaa4', ears: 'tuft',  mark: 'brow' },
 };
 
 // A skip's face inside a crest disc: ears first, head, muzzle, eyes.
