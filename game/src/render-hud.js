@@ -22,7 +22,7 @@ function drawTopBar(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 26, 42);
   ctx.font = '600 16px system-ui, sans-serif';
   ctx.fillStyle = '#bfe3f7';
-  ctx.fillText('house walks · sentinel stays · pick your granite · 12 skips · 20 trials', 28, 70);
+  ctx.fillText('house walks · sentinel stays · pick your granite · 12 skips · 24 trials', 28, 70);
   // End / hammer / score: the three numbers that must read at thumbnail size.
   const boxes = [
     [`END ${state.end} / ${state.endsTotal}`, '#ffffff'],
@@ -134,7 +134,7 @@ function drawPanel(ctx, state) {
     const cm = Math.round(Math.hypot(state.shotStone.x - hx, state.shotStone.y - hy) * 1.25);
     ctx.font = '900 16px system-ui, sans-serif';
     ctx.fillStyle = '#ffe082';
-    ctx.fillText(`SHOT: ${state.shotStone.team === 'you' ? 'YOU' : state.foeShort} ${cm} cm · FEATS ${(state.feats || []).length}/28`, x + 18, y);
+    ctx.fillText(`SHOT: ${state.shotStone.team === 'you' ? 'YOU' : state.foeShort} ${cm} cm · FEATS ${(state.feats || []).length}/32`, x + 18, y);
     y += 22;
   }
   // Club ladder: twelve skips, beaten ones filled gold, feats beside it.

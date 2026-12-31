@@ -472,7 +472,7 @@ function finishMatch() {
   state.endLine = tied
     ? 'Honours shared on the sheet. One more end would settle it — press Enter for a rematch.'
     : youWon
-      ? `You walked the house ${walkedMetres(state.house).toFixed(1)} m and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/12 skips beaten. Feats ${state.feats.length}/28.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
+      ? `You walked the house ${walkedMetres(state.house).toFixed(1)} m and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/12 skips beaten. Feats ${state.feats.length}/32.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
       : `${state.foeName} (${skip().style}) took the key ends and dragged the house onto pink ice. Score wide to pull it back your way — or blank to freeze it.`;
   state.screen = 'matchEnd';
 }
@@ -709,9 +709,9 @@ function menuClick(p) {
 function trialsClick(p) {
   uiClick();
   for (let i = 0; i < TRIALS.length; i++) {
-    const x = 44 + (i % 3) * 410;
-    const y = 126 + Math.floor(i / 3) * 80;
-    if (p.x >= x && p.x <= x + 392 && p.y >= y && p.y <= y + 72) return startTrial(i);
+    const x = 44 + (i % 4) * 305;
+    const y = 126 + Math.floor(i / 4) * 92;
+    if (p.x >= x && p.x <= x + 290 && p.y >= y && p.y <= y + 84) return startTrial(i);
   }
 }
 function startMode(i) {
@@ -748,8 +748,8 @@ window.addEventListener('keydown', (ev) => {
     if (k === 'escape') state.screen = 'menu';
     if (k === 'arrowright') state.trialIndex = (state.trialIndex + 1) % TRIALS.length;
     if (k === 'arrowleft') state.trialIndex = (state.trialIndex + TRIALS.length - 1) % TRIALS.length;
-    if (k === 'arrowdown') state.trialIndex = (state.trialIndex + 3) % TRIALS.length;
-    if (k === 'arrowup') state.trialIndex = (state.trialIndex + TRIALS.length - 3) % TRIALS.length;
+    if (k === 'arrowdown') state.trialIndex = (state.trialIndex + 4) % TRIALS.length;
+    if (k === 'arrowup') state.trialIndex = (state.trialIndex + TRIALS.length - 4) % TRIALS.length;
     if (k === 'enter') startTrial(state.trialIndex);
     return;
   }

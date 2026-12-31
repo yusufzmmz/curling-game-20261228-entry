@@ -30,6 +30,10 @@ export const FEATS = [
   { id: 'sentinel-holds', name: 'Sentinel Holds', how: 'Your sentinel still stands when you score again' },
   { id: 'sentinel-slayed', name: 'Sentinel Slayed', how: 'Remove the rival sentinel stone' },
   { id: 'rack-craft', name: 'Rack Craft', how: 'Score shot stone with a trait stone you picked' },
+  { id: 'triple-clash', name: 'Triple Clash', how: 'Three stones clash in one hit chain' },
+  { id: 'sentinel-two', name: 'Sentinel Twice', how: 'Plant a sentinel in two straight ends' },
+  { id: 'heavy-hit', name: 'Heavy Hit', how: 'Take-out with the heavy hitter granite' },
+  { id: 'first-stone', name: 'First Stone', how: 'Score with the opening stone of a match' },
 ];
 
 export function featName(id) {

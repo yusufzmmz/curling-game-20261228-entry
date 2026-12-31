@@ -253,7 +253,7 @@ export function setupTrialPlay(state) {
   state.sittingText = 'TRIAL SITTING 1';
   state.callout = 'SLAY THE SENTINEL! 💥';
   state.rivalPlan = 'GOAL: REMOVE SENTINEL, FINISH SCORING';
-  state.statusLine = 'Trial 20 of 20. 41/60 stars. Pick Anvil (Z/X), hit the sentinel dead centre.';
+  state.statusLine = 'Trial 20 of 20. 41/72 stars. Pick Anvil (Z/X), hit the sentinel dead centre.';
   state.leftYou = 2;
   state.leftFoe = 0;
   state.frozen = true;

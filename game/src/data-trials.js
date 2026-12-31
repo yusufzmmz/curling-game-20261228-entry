@@ -23,12 +23,16 @@ export const TRIALS = [
   { id: 'house-pull', name: 'Pull the House', goal: 'Score wide and drag the walked house onto your lane', metric: 'score', house: [668, 452], trail: [[726, 352, 1, 'you'], [676, 414, 2, 'foe']], stones: [['foe', 686, 434], ['you', 612, 420], ['foe', 540, 440]], throws: 2, stars: [1, 1, 2] },
   { id: 'sentinel-defence', name: 'Sentinel Defence', goal: 'Your sentinel stands shot: guard it and score', metric: 'score', sentinel: 0, stones: [['you', 796, 398], ['foe', 700, 470]], throws: 2, stars: [1, 1, 2] },
   { id: 'slay-sentinel', name: 'Slay the Sentinel', goal: 'Remove their sentinel, finish scoring', metric: 'score', sentinel: 0, house: [668, 452], trail: [[726, 352, 1, 'foe'], [676, 414, 2, 'foe']], stones: [['foe', 686, 434], ['you', 612, 420], ['foe', 540, 440]], throws: 2, stars: [1, 1, 2] },
+  { id: 'rack-draw', name: 'Dead Weight Draw', goal: 'Pick Button (Z/X), draw shot through the guard', metric: 'score', stones: [['foe', 640, 393], ['you', 560, 430]], throws: 2, stars: [1, 1, 2] },
+  { id: 'sentinel-stand', name: 'Sentinel Stand', goal: 'Your sentinel plus guard: score two', metric: 'score', sentinel: 0, stones: [['you', 790, 390], ['you', 600, 393], ['foe', 720, 470]], throws: 2, stars: [1, 2, 3] },
+  { id: 'double-clash', name: 'Double Clash', goal: 'One hit, two rival stones gone, you score', metric: 'score', stones: [['foe', 760, 380], ['foe', 800, 420], ['you', 640, 470]], throws: 2, stars: [1, 1, 2] },
+  { id: 'walk-home', name: 'Walk It Home', goal: 'Score wide and drag the house 1 m home', metric: 'score', house: [700, 380], trail: [[748, 300, 1, 'you'], [710, 352, 2, 'you']], stones: [['foe', 760, 430]], throws: 2, stars: [1, 1, 2] },
 ];
 
 export const MODES = [
   { id: 'match', name: 'Championship', blurb: '8 ends vs a named skip.' },
   { id: 'cup', name: 'Frost Cup', blurb: 'Quarter, semi, final. Lose and out.' },
-  { id: 'trials', name: 'Skip Trials', blurb: '20 set positions. Earn up to 60 stars.' },
+  { id: 'trials', name: 'Skip Trials', blurb: '24 set positions. Earn up to 72 stars.' },
   { id: 'duel', name: 'Hot-seat Duel', blurb: 'Two humans, one sheet, 6 ends.' },
   { id: 'doubles', name: 'Mixed Doubles', blurb: '5 stones, pre-placed guard.' },
   { id: 'lab', name: 'Shot Lab', blurb: 'Practice weight and curl.' },
