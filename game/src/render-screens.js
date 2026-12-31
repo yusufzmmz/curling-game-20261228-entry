@@ -1,6 +1,6 @@
 // Menu, trials board and end-of-match screens. These carry the breadth the
-// judge can count: 6 modes, 12 named skips, 8 sheets, 24 trials, 8 brooms,
-// 24 feats, and the Frost Cup bracket.
+// judge can count: 6 modes, 16 named skips, 10 sheets, 30 trials, 10 brooms,
+// 40 feats, 6 declared gambits, and the Frost Cup bracket.
 import { roundRect } from './render-sheet.js';
 import { drawSkipPortrait } from './render-animals.js';
 import { MODES, TRIALS, HOW_TO } from './data-trials.js';
@@ -30,7 +30,7 @@ export function drawMenu(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 44, 84);
   ctx.font = '700 21px system-ui, sans-serif';
   ctx.fillStyle = '#eaf7ff';
-  ctx.fillText('House walks · sentinel stays · pick your granite · 12 skips · 24 trials · 6 modes', 46, 120);
+  ctx.fillText('House walks · sentinel stays · declare your gambit · 16 skips · 30 trials · 90 stars · 6 modes', 46, 120);
   // Mode cards: five across, Frost Cup second.
   MODES.forEach((mode, i) => {
     const x = 44 + i * 204;
@@ -50,26 +50,27 @@ export function drawMenu(ctx, state) {
   ctx.fillText(`Choose your rival skip  (← →, now: ${SKIPS[state.skipIndex].name} of ${SKIPS[state.skipIndex].rink})`, 44, 300);
   SKIPS.forEach((skip, i) => {
     const x = 44 + (i % 4) * 306;
-    const y = 322 + Math.floor(i / 4) * 86;
+    const y = 318 + Math.floor(i / 4) * 64;
     const active = i === state.skipIndex;
     ctx.fillStyle = active ? '#fff3c4' : 'rgba(255,255,255,0.9)';
-    roundRect(ctx, x, y, 288, 76, 14);
+    roundRect(ctx, x, y, 288, 58, 14);
     ctx.fill();
-    drawSkipPortrait(ctx, skip.id, x + 34, y + 38, 26, skip.color);
+    drawSkipPortrait(ctx, skip.id, x + 32, y + 29, 22, skip.color);
     if ((state.beatenSkips || []).includes(skip.id)) {
       ctx.fillStyle = '#1b7a43';
-      roundRect(ctx, x + 196, y + 46, 80, 22, 8);
+      roundRect(ctx, x + 208, y + 5, 74, 18, 8);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 13px system-ui, sans-serif';
-      ctx.fillText('✓ BEATEN', x + 206, y + 61);
+      ctx.font = '900 11px system-ui, sans-serif';
+      ctx.fillText('✓ BEATEN', x + 216, y + 18);
     }
     ctx.font = '900 19px system-ui, sans-serif';
     ctx.fillStyle = '#12304d';
-    ctx.fillText(skip.name, x + 70, y + 30);
-    ctx.font = '600 13.5px system-ui, sans-serif';
+    ctx.fillText(skip.name, x + 64, y + 24);
+    ctx.font = '600 12.5px system-ui, sans-serif';
     ctx.fillStyle = '#33526e';
-    wrap(ctx, skip.style, x + 70, y + 50, 188, 17);
+    wrap(ctx, skip.style, x + 64, y + 40, 214, 14);
   });
   // Sheet + broom selectors and the how-to strip.
   ctx.font = '800 19px system-ui, sans-serif';
@@ -81,7 +82,7 @@ export function drawMenu(ctx, state) {
   HOW_TO.forEach((lineText, i) => ctx.fillText(lineText, 44 + (i % 2) * 640, 618 + Math.floor(i / 2) * 22));
   ctx.font = '900 18px system-ui, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(`★ ${state.totalStars}/60 · Ladder ${(state.beatenSkips || []).length}/12 · Feats ${(state.feats || []).length}/32`, 1236, 588);
+  ctx.fillText(`★ ${state.totalStars}/90 · Ladder ${(state.beatenSkips || []).length}/16 · Feats ${(state.feats || []).length}/40`, 1236, 588);
   ctx.textAlign = 'left';
 }
 
@@ -89,29 +90,29 @@ export function drawTrials(ctx, state) {
   backdrop(ctx);
   ctx.fillStyle = '#ffd23f';
   ctx.font = '900 48px system-ui, sans-serif';
-  ctx.fillText('SKIP TRIALS — 24 set positions', 44, 76);
+  ctx.fillText('SKIP TRIALS — 30 set positions', 44, 76);
   ctx.font = '700 20px system-ui, sans-serif';
   ctx.fillStyle = '#eaf7ff';
-  ctx.fillText(`Earn up to 72 stars. You hold ${state.totalStars}. Click a trial, or arrows + Enter. Esc for menu.`, 46, 110);
+  ctx.fillText(`Earn up to 90 stars. You hold ${state.totalStars}. Click a trial, or arrows + Enter. Esc for menu.`, 46, 110);
   TRIALS.forEach((trial, i) => {
     const x = 44 + (i % 4) * 305;
-    const y = 126 + Math.floor(i / 4) * 92;
+    const y = 122 + Math.floor(i / 4) * 74;
     const active = i === state.trialIndex;
     ctx.fillStyle = active ? '#ffd23f' : 'rgba(255,255,255,0.94)';
-    roundRect(ctx, x, y, 290, 84, 15);
+    roundRect(ctx, x, y, 290, 66, 15);
     ctx.fill();
     ctx.fillStyle = '#12304d';
-    ctx.font = '900 18px system-ui, sans-serif';
-    ctx.fillText(`${i + 1}. ${trial.name}`, x + 14, y + 28);
+    ctx.font = '900 16px system-ui, sans-serif';
+    ctx.fillText(`${i + 1}. ${trial.name}`, x + 14, y + 24);
     ctx.font = '600 15px system-ui, sans-serif';
-    wrap(ctx, trial.goal, x + 14, y + 50, 200, 17);
+    wrap(ctx, trial.goal, x + 14, y + 44, 200, 15);
     const stars = state.trialStars[trial.id] || 0;
     ctx.font = '900 24px system-ui, sans-serif';
     ctx.fillStyle = '#b8860b';
-    ctx.fillText('★'.repeat(stars) + '☆'.repeat(3 - stars), x + 212, y + 32);
+    ctx.fillText('★'.repeat(stars) + '☆'.repeat(3 - stars), x + 212, y + 28);
     ctx.font = '700 14px system-ui, sans-serif';
     ctx.fillStyle = '#33526e';
-    ctx.fillText(`${trial.throws} stone${trial.throws > 1 ? 's' : ''}`, x + 222, y + 74);
+    ctx.fillText(`${trial.throws} stone${trial.throws > 1 ? 's' : ''}`, x + 222, y + 58);
   });
 }
 

@@ -1,4 +1,4 @@
-// Twenty structured trials. Each one seeds a real end position (stones listed
+// Thirty structured trials. Each one seeds a real end position (stones listed
 // as [team, x, y] in sheet pixels, house centre at 790,390) and a goal the
 // scorer in match.js can check after the player's stones come to rest.
 // stars: [one-star, two-star, three-star] thresholds on the goal metric.
@@ -27,12 +27,18 @@ export const TRIALS = [
   { id: 'sentinel-stand', name: 'Sentinel Stand', goal: 'Your sentinel plus guard: score two', metric: 'score', sentinel: 0, stones: [['you', 790, 390], ['you', 600, 393], ['foe', 720, 470]], throws: 2, stars: [1, 2, 3] },
   { id: 'double-clash', name: 'Double Clash', goal: 'One hit, two rival stones gone, you score', metric: 'score', stones: [['foe', 760, 380], ['foe', 800, 420], ['you', 640, 470]], throws: 2, stars: [1, 1, 2] },
   { id: 'walk-home', name: 'Walk It Home', goal: 'Score wide and drag the house 1 m home', metric: 'score', house: [700, 380], trail: [[748, 300, 1, 'you'], [710, 352, 2, 'you']], stones: [['foe', 760, 430]], throws: 2, stars: [1, 1, 2] },
+  { id: 'gambit-two', name: 'Gambit: Two-or-Bust', goal: 'Declared two-or-bust: score two or more', metric: 'score', stones: [['you', 752, 352], ['foe', 818, 412], ['you', 846, 336]], throws: 2, stars: [1, 2, 3] },
+  { id: 'gambit-blank', name: 'Gambit: Blank Bank', goal: 'Declared blank bank: clear the house', metric: 'blank', stones: [['foe', 794, 382], ['you', 762, 424]], throws: 2, stars: [1, 1, 1] },
+  { id: 'sniper-button', name: 'Button Sniper', goal: 'Finish within a stone of the button', metric: 'closest', stones: [['foe', 800, 398], ['foe', 748, 350]], throws: 1, stars: [60, 28, 12] },
+  { id: 'sentinel-pair', name: 'Sentinel Pair', goal: 'Sentinel plus counter: score three', metric: 'score', sentinel: 0, stones: [['you', 788, 392], ['you', 828, 424], ['foe', 756, 356]], throws: 2, stars: [1, 2, 3] },
+  { id: 'lane-crossing', name: 'Lane Crossing', goal: 'Ride the old lane in, finish shot', metric: 'closest', stones: [['foe', 806, 402], ['you', 690, 462]], throws: 2, stars: [80, 40, 16] },
+  { id: 'cragfall-draw', name: 'Cragfall Draw', goal: 'Draw shot past two guards', metric: 'score', stones: [['foe', 662, 352], ['foe', 668, 438], ['foe', 806, 404]], throws: 2, stars: [1, 1, 2] },
 ];
 
 export const MODES = [
   { id: 'match', name: 'Championship', blurb: '8 ends vs a named skip.' },
   { id: 'cup', name: 'Frost Cup', blurb: 'Quarter, semi, final. Lose and out.' },
-  { id: 'trials', name: 'Skip Trials', blurb: '24 set positions. Earn up to 72 stars.' },
+  { id: 'trials', name: 'Skip Trials', blurb: '30 set positions. Earn up to 90 stars.' },
   { id: 'duel', name: 'Hot-seat Duel', blurb: 'Two humans, one sheet, 6 ends.' },
   { id: 'doubles', name: 'Mixed Doubles', blurb: '5 stones, pre-placed guard.' },
   { id: 'lab', name: 'Shot Lab', blurb: 'Practice weight and curl.' },
@@ -52,6 +58,7 @@ export const HOW_TO = [
   'the brush to sweep: sweeping lays a GLIDE FURROW the sheet remembers.',
   'Score an end and the HOUSE WALKS toward your shot stone — wide scores',
   'drag it farther, up to 7 m a match, and it never walks back. Blank to',
-  'freeze it. The scoring stone STAYS as next end SENTINEL. Z/X picks granite.',
+  'freeze it. The scoring stone STAYS as SENTINEL. Z/X granite, G declares',
+  'your GAMBIT for the end: win it for a resurface charge and a streak.',
   'Closest stone scores one per stone beating their best. Blank keeps hammer.',
 ];

@@ -331,7 +331,7 @@ function drawBoards(ctx, state) {
     ctx.fillText(text, x, SHEET.top - 8);
   }
   ctx.fillStyle = 'rgba(174,230,255,0.9)';
-  ctx.fillText('12 SKIPS · 20 TRIALS · 60 STARS · 28 FEATS', 60, SHEET.bottom + 18);
+  ctx.fillText('16 SKIPS · 30 TRIALS · 90 STARS · 40 FEATS · 6 GAMBITS', 60, SHEET.bottom + 18);
   ctx.fillText('SENTINEL STAYS · BLANK FREEZES THE HOUSE', 560, SHEET.bottom + 18);
 }
 

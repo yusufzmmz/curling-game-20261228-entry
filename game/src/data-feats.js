@@ -1,4 +1,4 @@
-// Twenty-eight named feats. Each one is earned by a real event in play
+// Forty named feats. Each one is earned by a real event in play
 // (a house pulled, a steal, a blank that freezes the house, a cup round
 // won), checked in main.js where that event happens, counted on the HUD.
 export const FEATS = [
@@ -34,6 +34,14 @@ export const FEATS = [
   { id: 'sentinel-two', name: 'Sentinel Twice', how: 'Plant a sentinel in two straight ends' },
   { id: 'heavy-hit', name: 'Heavy Hit', how: 'Take-out with the heavy hitter granite' },
   { id: 'first-stone', name: 'First Stone', how: 'Score with the opening stone of a match' },
+  { id: 'gambit-won', name: 'Gambit Won', how: 'Win a declared Skip Gambit' },
+  { id: 'gambit-streak', name: 'Gambit Streak', how: 'Win three gambits in a row' },
+  { id: 'gambit-spoiled', name: 'Gambit Spoiled', how: 'Rival gambit fails while yours lands' },
+  { id: 'grade-s', name: 'Grade S', how: 'Rest within 12 cm of the called target' },
+  { id: 'grade-streak', name: 'Hot Hand', how: 'Three S/A grades in a row' },
+  { id: 'beat-sixteen', name: 'Full Ladder', how: 'Beat eight different named skips' },
+  { id: 'wide-pull', name: 'Wide Pull Gambit', how: 'Win the Wide Pull gambit' },
+  { id: 'sniper', name: 'Button Sniper', how: 'Win the Button Sniper gambit' },
 ];
 
 export function featName(id) {

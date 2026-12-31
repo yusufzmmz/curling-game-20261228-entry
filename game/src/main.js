@@ -13,6 +13,8 @@ import { chooseShot } from './ai.js';
 import { ageFurrows, resurfaceSheet, memoryDepth } from './sheet-memory.js';
 import { freshHouse, syncHouse, pullHouse, previewPull, walkedMetres, fromBirthplaceMetres } from './house-walk.js';
 import { forecastEnd } from './forecast.js';
+import { GAMBITS, gambitById, rivalGambit, gambitWon, gambitLine } from './gambit.js';
+import { gradeShot, gradeLine } from './shot-grade.js';
 import { drawSheet } from './render-sheet.js';
 import { drawHud } from './render-hud.js';
 import { drawMenu, drawTrials, drawMatchEnd } from './render-screens.js';
@@ -53,6 +55,8 @@ const state = {
   beatenSkips: [], foeId: 'otter', lastGrade: '', rivalPlan: '', resurfaces: 2,
   feats: [], sentinel: null, rackYou: [], rackFoe: [], nextStoneLabel: '', sentinelText: '',
   cup: false, cupStage: 0, cupNext: false, foeAliveAtDeliver: 0, tracer: null,
+  gambitYou: 'two-or-bust', gambitFoe: 'wide-pull', gambitStreak: 0, gambitsWon: 0,
+  gradeCm: 0, gradeStreak: 0, callTarget: null, sentinelTeamAtEndStart: null,
 };
 
 // Award a named feat once, from the real event that earns it.
@@ -100,7 +104,7 @@ function startMatch(mode, keepCup) {
   state.hammer = 'foe'; // you throw first: action in the first seconds
   state.foeName = mode === 'duel' ? 'Player 2' : skip().name;
   state.foeId = mode === 'duel' ? '' : skip().id;
-  state.lastGrade = '';
+  state.lastGrade = ''; state.gradeStreak = 0; state.gambitStreak = 0; state.gambitsWon = 0; state.gambitYou = 'two-or-bust';
   state.foeShort = mode === 'duel' ? 'P2' : skip().crest;
   state.sheetName = ice().name;
   state.modeLabel = mode === 'duel' ? 'HOT-SEAT DUEL'
@@ -141,6 +145,8 @@ function startEnd() {
   state.thrownThisEnd = 0;
   // Team without hammer throws first.
   state.turn = state.hammer === 'you' ? 'foe' : 'you';
+  state.sentinelTeamAtEndStart = state.sentinel ? state.sentinel.team : null;
+  state.gambitFoe = rivalGambit({ hammer: state.hammer, end: state.end, scoreYou: state.scoreYou, scoreFoe: state.scoreFoe, sentinelTeam: state.sentinelTeamAtEndStart });
   state.phase = 'aim';
   resetAim();
   say(`End ${state.end}. ${state.sentinel ? `${sentinelLabel(state.sentinel, state.foeShort)} — slay it or guard it. ` : ''}${state.hammer === 'you' ? 'You hold' : `${state.foeName} holds`} the hammer. House has walked ${walkedMetres(state.house).toFixed(1)} m and sits ${fromBirthplaceMetres(state.house).toFixed(1)} m from its birthplace. ${state.turn === 'you' ? 'Your stone.' : `${state.foeName} to throw.`}`);
@@ -283,6 +289,7 @@ function deliver(team, angle, weight, spin) {
   state.hitChain = 0;
   state.tracer = { peak: 0, travelled: 0, lastX: stone.x, lastY: stone.y };
   state.guardWatch = guardSnapshot(state.stones, state.thrownThisEnd, team);
+  state.callTarget = team === 'you' ? targetForCall() : null;
   state.foeAliveAtDeliver = state.stones.filter((s) => s.team === 'foe' && !s.removed).length;
   const foeSentinel = liveSentinel(state.stones);
   state.sentinelAtDeliver = !!(foeSentinel && foeSentinel.team === 'foe' && team === 'you');
@@ -365,8 +372,14 @@ function onStonesRest() {
   state.guardWatch = null;
   if (stone && stone.team === 'you' && !stone.removed && state.mode !== 'lab') {
     const d = Math.hypot(stone.x - SHEET.houseX, stone.y - SHEET.houseY);
-    state.lastGrade = d < 46 ? 'A' : d < 100 ? 'B' : d < SHEET.houseR ? 'C' : 'D';
-    if (state.lastGrade === 'A') awardFeat('grade-a');
+    const tgt = state.callTarget || { x: SHEET.houseX, y: SHEET.houseY };
+    const graded = gradeShot(Math.hypot(stone.x - tgt.x, stone.y - tgt.y));
+    state.lastGrade = graded.grade;
+    state.gradeCm = graded.cm;
+    state.gradeStreak = (graded.grade === 'S' || graded.grade === 'A') ? state.gradeStreak + 1 : 0;
+    if (graded.grade === 'S') { awardFeat('grade-s'); shout(`GRADE S! 🎯 ${graded.cm} cm FROM THE CALL!`); }
+    if (state.gradeStreak >= 3) awardFeat('grade-streak');
+    if (state.lastGrade === 'A' || state.lastGrade === 'S') awardFeat('grade-a');
     if (d < 18) awardFeat('button-kiss');
     const foeGone = state.foeAliveAtDeliver - state.stones.filter((s) => s.team === 'foe' && !s.removed).length;
     const sitNow = sitting(state.stones);
@@ -438,6 +451,29 @@ function finishEnd() {
   if (result.team === 'you' && state.hammer === 'you' && result.points >= 2) awardFeat('hammer-two');
   if (result.team === 'you' && state.hammer === 'you' && result.points >= 3) awardFeat('hammer-three');
   if (memoryDepth(state.furrows) >= 5) awardFeat('memory-five');
+  // Skip's Gambit resolution: both declarations judged on the same facts.
+  if (vsAi() || state.mode === 'duel') {
+    const shotCm = result.shot ? Math.round(Math.hypot(result.shot.x - state.house.x, result.shot.y - state.house.y) * 1.25) : 999;
+    const base = { result, hammer: state.hammer, pullMetres: pull ? pull.metres : 0, shotCm };
+    const youWonG = gambitWon(state.gambitYou, { ...base, team: 'you', rivalSentinelGone: state.sentinelTeamAtEndStart === 'foe' && !liveSentinel(state.stones) });
+    const foeWonG = gambitWon(state.gambitFoe, { ...base, team: 'foe', rivalSentinelGone: state.sentinelTeamAtEndStart === 'you' && !liveSentinel(state.stones) });
+    if (youWonG) {
+      state.gambitStreak++; state.gambitsWon++;
+      state.resurfaces = Math.min(3, state.resurfaces + 1);
+      awardFeat('gambit-won');
+      if (state.gambitStreak >= 3) awardFeat('gambit-streak');
+      if (state.gambitYou === 'wide-pull') awardFeat('wide-pull');
+      if (state.gambitYou === 'button-sniper') awardFeat('sniper');
+      if (!foeWonG) awardFeat('gambit-spoiled');
+      shout(`🎲 GAMBIT WON: ${gambitById(state.gambitYou).name.toUpperCase()}! +1 RESURFACE 🔥x${state.gambitStreak}`);
+    } else {
+      state.gambitStreak = 0;
+      if (foeWonG) {
+        state.resurfaces = Math.max(0, state.resurfaces - 1);
+        shout(`🎲 ${state.foeShort} GAMBIT LANDS: ${gambitById(state.gambitFoe).name.toUpperCase()} — RESURFACE BURNED`);
+      }
+    }
+  }
   recordEndStats(state.stats, state.hammer, result);
   state.hammer = nextHammer(state.hammer, result.team);
   state.phase = 'endPause';
@@ -456,6 +492,7 @@ function finishMatch() {
   }
   if (youWon && vsAi()) {
     awardFeat('beat-skip');
+    if (state.beatenSkips.length >= 8) awardFeat('beat-sixteen');
   }
   if (state.cup && youWon && state.cupStage < CUP_ROUNDS.length - 1) {
     awardFeat(state.cupStage === 0 ? 'cup-semi' : 'cup-final');
@@ -472,7 +509,7 @@ function finishMatch() {
   state.endLine = tied
     ? 'Honours shared on the sheet. One more end would settle it — press Enter for a rematch.'
     : youWon
-      ? `You walked the house ${walkedMetres(state.house).toFixed(1)} m and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/12 skips beaten. Feats ${state.feats.length}/32.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
+      ? `You walked the house ${walkedMetres(state.house).toFixed(1)} m and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/16 skips beaten. Feats ${state.feats.length}/40. Gambits won ${state.gambitsWon}.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
       : `${state.foeName} (${skip().style}) took the key ends and dragged the house onto pink ice. Score wide to pull it back your way — or blank to freeze it.`;
   state.screen = 'matchEnd';
 }
@@ -654,8 +691,10 @@ function drawInner() {
     forecast: forecastEnd(state),
     controlsLine: state.phase === 'sliding'
       ? 'Hold SPACE / mouse + move brush to SWEEP — score, and the house walks toward your stone'
-      : 'Mouse aim · W/S weight · Q/E turn · Z/X pick granite · 1-9 call · Click deliver',
+      : 'Mouse aim · W/S weight · Q/E turn · Z/X granite · G gambit · 1-9 call · Click deliver',
     broomLine: `${broom().name} · ${ice().name} ice`,
+    gambitLine: gambitLine(state.gambitYou, state.gambitFoe, state.foeShort, state.gambitStreak),
+    gradeLine: gradeLine(state.lastGrade, state.gradeCm, state.gradeStreak),
   };
   drawSheet(ctx, view);
   drawHud(ctx, view);
@@ -700,18 +739,18 @@ function menuClick(p) {
     const x = 44 + i * 204;
     if (p.x >= x && p.x <= x + 192 && p.y >= 140 && p.y <= 244) return startMode(i);
   }
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < SKIPS.length; i++) {
     const x = 44 + (i % 4) * 306;
-    const y = 322 + Math.floor(i / 4) * 86;
-    if (p.x >= x && p.x <= x + 288 && p.y >= y && p.y <= y + 76) state.skipIndex = i;
+    const y = 318 + Math.floor(i / 4) * 64;
+    if (p.x >= x && p.x <= x + 288 && p.y >= y && p.y <= y + 58) state.skipIndex = i;
   }
 }
 function trialsClick(p) {
   uiClick();
   for (let i = 0; i < TRIALS.length; i++) {
     const x = 44 + (i % 4) * 305;
-    const y = 126 + Math.floor(i / 4) * 92;
-    if (p.x >= x && p.x <= x + 290 && p.y >= y && p.y <= y + 84) return startTrial(i);
+    const y = 122 + Math.floor(i / 4) * 74;
+    if (p.x >= x && p.x <= x + 290 && p.y >= y && p.y <= y + 66) return startTrial(i);
   }
 }
 function startMode(i) {
@@ -734,8 +773,8 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   if (state.screen === 'menu') {
-    if (k === 'arrowleft') state.skipIndex = (state.skipIndex + 11) % 12;
-    if (k === 'arrowright') state.skipIndex = (state.skipIndex + 1) % 12;
+    if (k === 'arrowleft') state.skipIndex = (state.skipIndex + SKIPS.length - 1) % SKIPS.length;
+    if (k === 'arrowright') state.skipIndex = (state.skipIndex + 1) % SKIPS.length;
     if (k === 'arrowup') state.menuIndex = (state.menuIndex + 5) % 6;
     if (k === 'arrowdown') state.menuIndex = (state.menuIndex + 1) % 6;
     if (k === 's') state.sheetIndex = (state.sheetIndex + 1) % SHEETS.length;
@@ -779,6 +818,11 @@ window.addEventListener('keydown', (ev) => {
     else state.rackYou.unshift(state.rackYou.pop());
     refreshSitting();
     say(`Granite picked: ${state.rackYou[0]} (${traitOf(state.rackYou[0]).label}). Z/X cycles the rack.`);
+  }
+  if (k === 'g' && state.phase === 'aim') {
+    const i = GAMBITS.findIndex((g) => g.id === state.gambitYou);
+    state.gambitYou = GAMBITS[(i + 1) % GAMBITS.length].id;
+    say(`Gambit declared: ${gambitById(state.gambitYou).name} — ${gambitById(state.gambitYou).promise}. Win it: +1 resurface. ${state.foeShort} declares ${gambitById(state.gambitFoe).name}.`);
   }
   if (k === 'q') state.spin = -1;
   if (k === 'e') state.spin = 1;
