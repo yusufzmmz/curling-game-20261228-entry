@@ -20,7 +20,7 @@ export const TRIALS = [
   { id: 'guard-wall', name: 'Guard Wall', goal: 'Rest a guard in front of your shot stone', metric: 'guard', stones: [['you', 788, 392], ['foe', 712, 330], ['foe', 712, 452]], throws: 1, stars: [120, 70, 35] },
   { id: 'double-peel', name: 'Double Peel', goal: 'Remove both red stones with one hit', metric: 'remove2', stones: [['foe', 778, 384], ['foe', 806, 402], ['you', 850, 330]], throws: 1, stars: [1, 2, 2] },
   { id: 'button-or-bust', name: 'Button or Bust', goal: 'Finish closest to the button', metric: 'closest', stones: [['foe', 796, 386], ['foe', 762, 424]], throws: 1, stars: [70, 32, 12] },
-  { id: 'cup-point', name: 'Cup Point', goal: 'Without hammer, finish the end scoring', metric: 'score', stones: [['foe', 790, 390], ['you', 744, 446], ['foe', 846, 344]], throws: 2, stars: [1, 1, 2] },
+  { id: 'house-pull', name: 'Pull the House', goal: 'Score wide and drag the walked house onto your lane', metric: 'score', house: [668, 452], trail: [[726, 352, 1, 'you'], [676, 414, 2, 'foe']], stones: [['foe', 686, 434], ['you', 612, 420], ['foe', 540, 440]], throws: 2, stars: [1, 1, 2] },
 ];
 
 export const MODES = [
@@ -41,10 +41,11 @@ export const CUP_ROUNDS = [
 
 export const HOW_TO = [
   'Mouse aims the line. W/S or wheel sets weight. Q/E chooses in-turn or out-turn.',
-  'Keys 1-8 call the shot: draw, guard, take-out, peel, freeze, raise, tick, corner guard.',
+  'Keys 1-9 call the shot: draw, guard, take-out, peel, freeze, raise, tick, corner, wick.',
   'Click or Space delivers. While your stone slides, hold Space (or mouse) and move',
   'the brush to sweep: sweeping lays a GLIDE FURROW the sheet remembers.',
-  'Lanes fade over ends but still steer stones; gold crossing pink braids',
-  'into the fastest ice. Twice a match, resurface (R) and wipe it all.',
-  'Closest stone scores one per stone beating their best. Blank end keeps hammer.',
+  'Score an end and the HOUSE WALKS toward your shot stone — wide scores',
+  'drag it farther, up to 7 m a match, and it never walks back. Blank to',
+  'freeze it. Resurface (R) wipes lanes twice a match, never the walk.',
+  'Closest stone scores one per stone beating their best. Blank keeps hammer.',
 ];

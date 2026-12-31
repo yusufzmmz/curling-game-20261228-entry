@@ -1,7 +1,8 @@
 // Frostotter Curling — game orchestration. Screens: menu, trials board,
 // play (match / duel / trial / lab) and match end. Turn flow: aim with the
 // ghost prediction, deliver, sweep while it slides (laying glide furrows),
-// then the rival skip answers with a shot of its own.
+// then the rival skip answers. Score an end and the house walks toward
+// your shot stone for good; blank it and the house holds still.
 import { SKIPS, SHEETS, BROOMS, SHOT_CALLS, STONE_NAMES } from './data-skips.js';
 import { TRIALS, CUP_ROUNDS } from './data-trials.js';
 import { FEATS, featName } from './data-feats.js';
@@ -9,6 +10,7 @@ import { SHEET, makeStone, stepStones, predictStop, stoneSpeed, inHouse } from '
 import { scoreEnd, sitting, nextHammer, guardSnapshot, gradeTrial, recordEndStats, hammerEfficiency, ladderProgress, STONES_PER_END } from './match.js';
 import { chooseShot } from './ai.js';
 import { ageFurrows, resurfaceSheet, memoryDepth } from './sheet-memory.js';
+import { freshHouse, syncHouse, pullHouse, previewPull, walkedMetres, fromBirthplaceMetres } from './house-walk.js';
 import { forecastEnd } from './forecast.js';
 import { drawSheet } from './render-sheet.js';
 import { drawHud } from './render-hud.js';
@@ -35,6 +37,7 @@ const state = {
   menuIndex: 0, skipIndex: 1, sheetIndex: 0, broomIndex: 2, trialIndex: 0,
   trialStars: {}, totalStars: 0,
   stones: [], furrows: [], activeStone: null, shotStone: null,
+  house: freshHouse(),
   end: 1, endsTotal: 8, ends: [], hammer: 'you', scoreYou: 0, scoreFoe: 0,
   leftYou: 8, leftFoe: 8, turn: 'you', thrownThisEnd: 0,
   callId: 'draw', aimAngle: 0, weight: 0.52, spin: 1,
@@ -88,6 +91,8 @@ function startMatch(mode, keepCup) {
   state.scoreFoe = 0;
   state.stats = { steals: 0, blanks: 0, hammerEnds: 0, hammerScores: 0 };
   state.furrows = [];
+  state.house = freshHouse();
+  syncHouse(state.house);
   state.resurfaces = 2;
   state.hammer = 'you';
   state.foeName = mode === 'duel' ? 'Player 2' : skip().name;
@@ -123,7 +128,7 @@ function startEnd() {
   state.turn = state.hammer === 'you' ? 'foe' : 'you';
   state.phase = 'aim';
   resetAim();
-  say(`End ${state.end}. ${state.hammer === 'you' ? 'You hold' : `${state.foeName} holds`} the hammer. ${state.turn === 'you' ? 'Your stone.' : `${state.foeName} to throw.`}`);
+  say(`End ${state.end}. ${state.hammer === 'you' ? 'You hold' : `${state.foeName} holds`} the hammer. House has walked ${walkedMetres(state.house).toFixed(1)} m and sits ${fromBirthplaceMetres(state.house).toFixed(1)} m from its birthplace. ${state.turn === 'you' ? 'Your stone.' : `${state.foeName} to throw.`}`);
   refreshSitting();
   if (state.turn === 'foe' && vsAi()) state.aiTimer = 1.1;
 }
@@ -150,6 +155,20 @@ function startTrial(index) {
     return s;
   });
   state.furrows = [];
+  state.house = freshHouse();
+  // The Pull the House trial starts with the rings already walked away
+  // from their birthplace, trail and all, like a late match end.
+  if (trial.house) {
+    let prev = state.house.trail[0];
+    for (const [x, y, end, team] of [...(trial.trail || []), [...trial.house, 5, 'you']]) {
+      state.house.walkedPx += Math.hypot(x - prev.x, y - prev.y);
+      state.house.trail.push({ x, y, end, team });
+      prev = { x, y };
+    }
+    state.house.x = trial.house[0];
+    state.house.y = trial.house[1];
+  }
+  syncHouse(state.house);
   state.trialThrowsLeft = trial.throws;
   state.leftYou = trial.throws;
   state.leftFoe = 0;
@@ -175,6 +194,8 @@ function startLab() {
   state.modeLabel = 'SHOT LAB';
   state.stones = [];
   state.furrows = [];
+  state.house = freshHouse();
+  syncHouse(state.house);
   state.leftYou = 8;
   state.leftFoe = 8;
   state.turn = 'you';
@@ -189,7 +210,7 @@ function resetAim() {
   state.callId = 'draw';
   state.weight = call().weight;
   state.spin = 1;
-  state.aimAngle = Math.atan2(SHEET.houseY - SHEET.houseY, SHEET.houseX - SHEET.hackX);
+  state.aimAngle = Math.atan2(SHEET.houseY - SHEET.centreY, SHEET.houseX - SHEET.hackX);
 }
 
 // ---- aiming and delivery ---------------------------------------------------
@@ -207,13 +228,16 @@ function targetForCall() {
       return foeShot ? { x: foeShot.x - 36, y: foeShot.y } : { x: SHEET.houseX - 30, y: SHEET.houseY };
     case 'raise':
       return ownGuard ? { x: ownGuard.x, y: ownGuard.y } : { x: SHEET.houseX - 195, y: SHEET.houseY };
+    case 'wick':
+      // Glance off the edge of your own guard and deflect into the rings.
+      return ownGuard ? { x: ownGuard.x + 14, y: ownGuard.y - 30 } : { x: SHEET.houseX - 60, y: SHEET.houseY - 40 };
     default: return { x: SHEET.houseX, y: SHEET.houseY };
   }
 }
 
 function currentAim() {
   const target = targetForCall();
-  const ghost = predictStop(SHEET.hackX, SHEET.houseY, state.aimAngle, state.weight, state.spin, state.furrows, ice());
+  const ghost = predictStop(SHEET.hackX, SHEET.centreY, state.aimAngle, state.weight, state.spin, state.furrows, ice());
   return {
     callName: call().name, weight: state.weight, spin: state.spin,
     ghostX: ghost.x, ghostY: ghost.y, ghostPath: ghost.path,
@@ -223,7 +247,7 @@ function currentAim() {
 
 function deliver(team, angle, weight, spin) {
   const idx = state.thrownThisEnd;
-  const stone = makeStone(team, STONE_NAMES[(idx + (team === 'foe' ? 8 : 0)) % 16], SHEET.hackX, SHEET.houseY);
+  const stone = makeStone(team, STONE_NAMES[(idx + (team === 'foe' ? 8 : 0)) % 16], SHEET.hackX, SHEET.centreY);
   const speed = 170 + weight * 330;
   stone.vx = Math.cos(angle) * speed;
   stone.vy = Math.sin(angle) * speed;
@@ -234,7 +258,7 @@ function deliver(team, angle, weight, spin) {
   state.tracer = { peak: 0, travelled: 0, lastX: stone.x, lastY: stone.y };
   state.guardWatch = guardSnapshot(state.stones, state.thrownThisEnd, team);
   state.foeAliveAtDeliver = state.stones.filter((s) => s.team === 'foe' && !s.removed).length;
-  if (team === 'you') awardFeat('first-stone');
+
   state.stones.push(stone);
   state.activeStone = stone;
   state.phase = 'sliding';
@@ -256,14 +280,15 @@ function aiDeliver() {
     stonesLeft: state.leftFoe,
     hammer: state.hammer,
     furrows: state.furrows,
+    house: state.house,
     rng,
   });
   // Solve angle so the ghost (with curl) lands near the planned target:
   // try a fan of angles and keep the predicted stop closest to target.
   let best = null;
   for (let da = -0.09; da <= 0.09; da += 0.006) {
-    const angle = Math.atan2(plan.targetY - SHEET.houseY, plan.targetX - SHEET.hackX) + da;
-    const ghost = predictStop(SHEET.hackX, SHEET.houseY, angle, plan.weight, plan.spin, state.furrows, ice());
+    const angle = Math.atan2(plan.targetY - SHEET.centreY, plan.targetX - SHEET.hackX) + da;
+    const ghost = predictStop(SHEET.hackX, SHEET.centreY, angle, plan.weight, plan.spin, state.furrows, ice());
     const err = Math.hypot(ghost.x - plan.targetX, ghost.y - plan.targetY);
     if (!best || err < best.err) best = { angle, err };
   }
@@ -339,8 +364,8 @@ function onStonesRest() {
     say(`${state.foeName} studies the house…`);
   } else {
     say(state.mode === 'duel'
-      ? `${state.turn === 'you' ? 'Player 1' : 'Player 2'} to throw. Call the shot (1-8), aim, deliver.`
-      : 'Your stone. Call the shot (1-8), set weight and turn, deliver.');
+      ? `${state.turn === 'you' ? 'Player 1' : 'Player 2'} to throw. Call the shot (1-9), aim, deliver.`
+      : 'Your stone. Call the shot (1-9), set weight and turn, deliver.');
   }
 }
 
@@ -350,11 +375,20 @@ function finishEnd() {
   if (result.team === 'you') state.scoreYou += result.points;
   if (result.team === 'foe') state.scoreFoe += result.points;
   const blank = !result.team;
-  shout(blank ? 'BLANK END — HAMMER KEPT' : result.team === 'you' ? `YOU SCORE ${result.points}!` : `${state.foeShort} SCORES ${result.points}`);
+  // Housewalk: the scoring shot stone drags the rings toward itself, for
+  // good. A blank end is the only brake — hammer kept, house frozen.
+  const pull = !blank && result.shot
+    ? pullHouse(state.house, result.shot, result.team, state.end)
+    : null;
+  shout(blank ? 'BLANK — HOUSE HOLDS STILL'
+    : `HOUSE WALKS ${pull.metres.toFixed(1)} m ${pull.compass}!`);
   if (result.team === 'you') scoreChime(result.points);
   say(blank
-    ? `Blank end. ${state.hammer === 'you' ? 'You keep' : `${state.foeName} keeps`} the hammer.`
-    : `${result.team === 'you' ? 'You score' : `${state.foeName} scores`} ${result.points}. Score ${state.scoreYou}–${state.scoreFoe}.`);
+    ? `Blank end. ${state.hammer === 'you' ? 'You keep' : `${state.foeName} keeps`} the hammer, and the house holds still at ${walkedMetres(state.house).toFixed(1)} m walked.`
+    : `${result.team === 'you' ? 'You score' : `${state.foeName} scores`} ${result.points}, and the house walks ${pull.metres.toFixed(1)} m ${pull.compass} toward the shot stone — ${walkedMetres(state.house).toFixed(1)} m walked, never back. Score ${state.scoreYou}–${state.scoreFoe}.`);
+  if (result.team === 'you') awardFeat('first-pull');
+  if (fromBirthplaceMetres(state.house) >= 3) awardFeat('long-walk');
+  if (walkedMetres(state.house) >= 5) awardFeat('no-way-back');
   if (result.team === 'you' && state.hammer === 'foe') awardFeat('steal');
   if (blank && state.hammer === 'you') awardFeat('blank-keep');
   if (result.team === 'you' && state.hammer === 'you' && result.points >= 2) awardFeat('hammer-two');
@@ -365,7 +399,7 @@ function finishEnd() {
   state.phase = 'endPause';
   state.endTimer = 7;
   if (state.end < state.endsTotal && vsAi()) {
-    say(`Sheet memory is ${memoryDepth(state.furrows)} end(s) deep. Press R to RESURFACE (${state.resurfaces} left) and wipe every lane, or Enter to play on the remembered ice.`);
+    say(`Sheet memory is ${memoryDepth(state.furrows)} end(s) deep, house ${walkedMetres(state.house).toFixed(1)} m walked. Press R to RESURFACE (${state.resurfaces} left) and wipe every lane — the house stays where it walked — or Enter to play on.`);
   }
 }
 
@@ -378,7 +412,6 @@ function finishMatch() {
   }
   if (youWon && vsAi()) {
     awardFeat('beat-skip');
-    if (state.beatenSkips.length >= 6) awardFeat('ladder-half');
   }
   if (state.cup && youWon && state.cupStage < CUP_ROUNDS.length - 1) {
     awardFeat(state.cupStage === 0 ? 'cup-semi' : 'cup-final');
@@ -395,8 +428,8 @@ function finishMatch() {
   state.endLine = tied
     ? 'Honours shared on the sheet. One more end would settle it — press Enter for a rematch.'
     : youWon
-      ? `You read the furrows better and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/12 skips beaten. Feats ${state.feats.length}/24.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
-      : `${state.foeName} (${skip().style}) took the key ends. Sweep earlier lanes, guard your shot stone, and steal without hammer.`;
+      ? `You walked the house ${walkedMetres(state.house).toFixed(1)} m and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/12 skips beaten. Feats ${state.feats.length}/24.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
+      : `${state.foeName} (${skip().style}) took the key ends and dragged the house onto pink ice. Score wide to pull it back your way — or blank to freeze it.`;
   state.screen = 'matchEnd';
 }
 
@@ -428,7 +461,6 @@ function trialRest() {
   }
   if (grade.stars > 0) awardFeat('trial-clear');
   if (grade.stars === 3) awardFeat('trial-perfect');
-  if (state.totalStars >= 10) awardFeat('ten-stars');
   shout(grade.stars ? `${'★'.repeat(grade.stars)} TRIAL ${grade.stars === 3 ? 'PERFECT' : 'CLEARED'}` : 'TRIAL MISSED');
   if (grade.stars) scoreChime(grade.stars);
   say(`${grade.verdict} Press R to retry, T for the trials board, Esc for menu.`);
@@ -539,14 +571,22 @@ function draw() {
   if (state.screen === 'menu') return drawMenu(ctx, state);
   if (state.screen === 'trials') return drawTrials(ctx, state);
   if (state.screen === 'matchEnd') return drawMatchEnd(ctx, state);
+  const aim = state.phase === 'aim' && (!vsAi() || state.turn === 'you') ? currentAim() : null;
+  // Pull preview: where the house would walk if the aimed stone finishes
+  // shot at its ghost stop. Aiming only — mid-slide the stone is still
+  // west of the rings and the arrow would lie about the direction.
+  const pullTarget = aim ? { x: aim.ghostX, y: aim.ghostY } : null;
   const view = {
     ...state,
-    aim: state.phase === 'aim' && (!vsAi() || state.turn === 'you') ? currentAim() : null,
+    aim,
+    pullPreview: pullTarget && state.mode !== 'lab'
+      ? previewPull(state.house, pullTarget.x, pullTarget.y)
+      : null,
     shotCalls: SHOT_CALLS,
     forecast: forecastEnd(state),
     controlsLine: state.phase === 'sliding'
-      ? 'Hold SPACE / mouse + move brush to SWEEP — the sheet remembers it for ends'
-      : 'Mouse aim · W/S weight · Q/E turn · 1-8 shot call · Click/Space deliver · Esc menu',
+      ? 'Hold SPACE / mouse + move brush to SWEEP — score, and the house walks toward your stone'
+      : 'Mouse aim · W/S weight · Q/E turn · 1-9 shot call · Click/Space deliver · Esc menu',
     broomLine: `${broom().name} · ${ice().name} ice`,
   };
   drawSheet(ctx, view);
@@ -567,7 +607,7 @@ canvas.addEventListener('mousemove', (ev) => {
   state.mouse.x = p.x;
   state.mouse.y = p.y;
   if (state.screen === 'play' && state.phase === 'aim') {
-    state.aimAngle = Math.atan2(p.y - SHEET.houseY, Math.max(60, p.x - SHEET.hackX));
+    state.aimAngle = Math.atan2(p.y - SHEET.centreY, Math.max(60, p.x - SHEET.hackX));
     state.aimAngle = Math.max(-0.32, Math.min(0.32, state.aimAngle));
   }
 });
@@ -656,8 +696,8 @@ window.addEventListener('keydown', (ev) => {
     state.furrows = resurfaceSheet();
     state.resurfaces--;
     awardFeat('resurface');
-    shout('SHEET RESURFACED — MEMORY WIPED!');
-    say(`Fresh pebble. Every lane is gone (${state.resurfaces} resurface(s) left).`);
+    shout('RESURFACED — HOUSE STAYS WALKED!');
+    say(`Fresh pebble. Every lane is gone (${state.resurfaces} resurface(s) left), but the house stays ${walkedMetres(state.house).toFixed(1)} m walked. It never walks back.`);
     state.endTimer = Math.min(state.endTimer, 1.6);
     return;
   }
@@ -673,7 +713,7 @@ window.addEventListener('keydown', (ev) => {
     state.callId = called.id;
     state.weight = called.weight;
     const t = targetForCall();
-    state.aimAngle = Math.atan2(t.y - SHEET.houseY, t.x - SHEET.hackX);
+    state.aimAngle = Math.atan2(t.y - SHEET.centreY, t.x - SHEET.hackX);
     say(`${called.name}: ${called.blurb}. Weight set — adjust with W/S, deliver with click.`);
   }
   if (state.mode === 'lab' && k === 'c') { state.stones = []; state.furrows = []; state.leftYou = 8; }

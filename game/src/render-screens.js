@@ -30,7 +30,7 @@ export function drawMenu(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 44, 84);
   ctx.font = '700 21px system-ui, sans-serif';
   ctx.fillStyle = '#eaf7ff';
-  ctx.fillText('The sheet remembers every sweep — 12 skips · 18 trials · 6 modes · 24 feats · 768 matchups', 46, 120);
+  ctx.fillText('Score and the house walks toward your stone — up to 7 m, never back · 12 skips · 18 trials · 6 modes', 46, 120);
   // Mode cards: five across, Frost Cup second.
   MODES.forEach((mode, i) => {
     const x = 44 + i * 204;

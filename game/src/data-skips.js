@@ -30,7 +30,7 @@ export const SHEETS = [
   { id: 'sluice', name: 'Sluicegate', speed: 1.02, curl: 0.95, pebble: 1.65, note: 'Lanes last, lanes bite' },
 ];
 
-// The eight shot calls a skip can make. Keys 1-8 select them; each one sets a
+// The nine shot calls a skip can make. Keys 1-9 select them; each one sets a
 // target marker and a suggested weight band the player can still override.
 export const SHOT_CALLS = [
   { id: 'draw', name: 'Draw', key: '1', weight: 0.52, blurb: 'Rest on the button' },
@@ -41,6 +41,7 @@ export const SHOT_CALLS = [
   { id: 'raise', name: 'Raise', key: '6', weight: 0.68, blurb: 'Promote your guard in' },
   { id: 'tick', name: 'Tick', key: '7', weight: 0.6, blurb: 'Nudge guard aside' },
   { id: 'corner', name: 'Corner', key: '8', weight: 0.4, blurb: 'Guard side door' },
+  { id: 'wick', name: 'Wick', key: '9', weight: 0.62, blurb: 'Glance off your guard in' },
 ];
 
 // Eight brooms: a small equipment ladder. Width is the furrow a sweep lays,

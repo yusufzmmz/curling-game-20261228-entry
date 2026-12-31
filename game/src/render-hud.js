@@ -22,7 +22,7 @@ function drawTopBar(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 26, 42);
   ctx.font = '600 16px system-ui, sans-serif';
   ctx.fillStyle = '#bfe3f7';
-  ctx.fillText('the sheet remembers · 12 skips · 18 trials · 768 matchups', 28, 70);
+  ctx.fillText('score and the house walks — never back · 12 skips · 18 trials', 28, 70);
   // End / hammer / score: the three numbers that must read at thumbnail size.
   const boxes = [
     [`END ${state.end} / ${state.endsTotal}`, '#ffffff'],
@@ -83,7 +83,7 @@ function drawPanel(ctx, state) {
     ctx.fillStyle = '#ffe082';
     ctx.fillText(state.sittingText, x + 26, y + 11);
   }
-  y += 32;
+  y += 28;
   // Furrow forecast: the sheet's memory, counted where the player plans.
   ctx.font = '900 15px system-ui, sans-serif';
   ctx.fillStyle = '#7fd4ff';
@@ -98,10 +98,10 @@ function drawPanel(ctx, state) {
     ctx.font = '900 14px system-ui, sans-serif';
     ctx.fillText(`GRADE ${state.lastGrade}`, x + 186, y);
   }
-  y += 24;
+  y += 21;
   // End forecast: win / blank / steal, priced live from stones, hammer
   // and remembered lanes. Resurfaces left ride beside it.
-  ctx.font = '800 14px system-ui, sans-serif';
+  ctx.font = '800 13px system-ui, sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.fillText(`FORECAST WIN ${fc.win} · BLANK ${fc.blank} · STEAL ${fc.steal}`, x + 18, y);
   y += 7;
@@ -115,13 +115,18 @@ function drawPanel(ctx, state) {
   roundRect(ctx, x + 18 + barW * (fc.win + fc.blank) / 100, y, barW * fc.steal / 100, 12, 6);
   ctx.fill();
   y += 26;
-  ctx.font = '800 14px system-ui, sans-serif';
+  ctx.font = '800 13px system-ui, sans-serif';
+  ctx.fillStyle = '#ffe082';
+  ctx.fillText(`HOUSE WALKED ${(fc.houseWalked ?? 0).toFixed(1)} m · BIRTH ${(fc.houseFromBirth ?? 0).toFixed(1)} m AWAY`, x + 18, y);
+  y += 20;
   ctx.fillStyle = '#aee6ff';
-  ctx.fillText(`LANES YOU ${fc.laneYou}% · RESURFACE x${state.resurfaces ?? 2} (R)`, x + 18, y);
-  y += 22;
+  ctx.fillText(`YOUR ICE ${fc.houseIceYou ?? 50}% · LANES ${fc.laneYou}% · RESURF x${state.resurfaces ?? 2}`, x + 18, y);
+  y += 20;
   // Measured shot stone: distance to the button, in centimetres.
   if (state.shotStone && !state.shotStone.removed) {
-    const cm = Math.round(Math.hypot(state.shotStone.x - 790, state.shotStone.y - 390) * 1.22);
+    const hx = state.house ? state.house.x : 790;
+    const hy = state.house ? state.house.y : 393;
+    const cm = Math.round(Math.hypot(state.shotStone.x - hx, state.shotStone.y - hy) * 1.25);
     ctx.font = '900 16px system-ui, sans-serif';
     ctx.fillStyle = '#ffe082';
     ctx.fillText(`SHOT: ${state.shotStone.team === 'you' ? 'YOU' : state.foeShort} ${cm} cm · FEATS ${(state.feats || []).length}/24`, x + 18, y);
@@ -146,7 +151,7 @@ function drawPanel(ctx, state) {
   ctx.fillStyle = '#9fd0ee';
   const tr = state.tracer;
   ctx.fillText(tr && tr.peak > 0
-    ? `TRACER peak ${Math.round(tr.peak)} px/s · travelled ${(tr.travelled * 0.064).toFixed(1)} m`
+    ? `TRACER peak ${Math.round(tr.peak)} px/s · travelled ${(tr.travelled / 80).toFixed(1)} m`
     : 'SCORE BY END', x + 18, y);
   y += 18;
   ctx.font = '700 17px system-ui, monospace';
@@ -158,10 +163,10 @@ function drawPanel(ctx, state) {
   y += 24;
   ctx.font = '800 15px system-ui, sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText('SHOT CALL  (keys 1-8)', x + 18, y);
+  ctx.fillText('SHOT CALL  (keys 1-9)', x + 18, y);
   y += 8;
   for (const call of state.shotCalls) {
-    y += 16.5;
+    y += 13.8;
     const active = call.id === state.callId;
     if (active) {
       ctx.fillStyle = '#ffd23f';

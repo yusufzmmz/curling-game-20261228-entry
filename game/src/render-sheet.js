@@ -1,9 +1,11 @@
-// Drawing the sheet from above: pebbled ice, painted house, glide furrows,
-// brush trails, stones with handles, the aim ghost and the sweeper's brush.
+// Drawing the sheet from above: pebbled ice, the walked house with its
+// ghost birthplace and numbered trail, glide furrows, brush trails, stones
+// with handles, the aim ghost, the pull preview and the sweeper's brush.
 // Everything is canvas shapes — no images, so the game loads offline.
 import { SHEET } from './physics.js';
 import { drawSweeper, drawSkipPortrait } from './render-animals.js';
 import { braidKnots, memoryDepth } from './sheet-memory.js';
+import { walkedMetres, fromBirthplaceMetres } from './house-walk.js';
 
 export const TEAM_STYLE = {
   you: { main: '#ffd23f', dark: '#b8860b', label: 'YOU' },
@@ -43,8 +45,11 @@ export function drawSheet(ctx, state) {
   drawRinkDressing(ctx, state);
   drawBoards(ctx, state);
   drawLines(ctx);
+  drawGhostHouse(ctx, state);
   drawHouse(ctx);
   drawFurrows(ctx, state.furrows);
+  drawHouseTrail(ctx, state);
+  if (state.pullPreview && state.pullPreview.metres > 0.05) drawPullPreview(ctx, state);
   drawTrails(ctx, state.stones);
   if (state.aim && state.phase === 'aim') drawAim(ctx, state);
   if (state.phase === 'sliding' && state.activeStone) drawSlideLine(ctx, state);
@@ -66,11 +71,11 @@ function drawLines(ctx) {
   line(ctx, SHEET.backX, SHEET.top + 8, SHEET.backX, SHEET.bottom - 8);
   ctx.strokeStyle = 'rgba(30,90,140,0.3)';
   ctx.setLineDash([10, 9]);
-  line(ctx, SHEET.left + 10, SHEET.houseY, SHEET.right - 10, SHEET.houseY);
+  line(ctx, SHEET.left + 10, SHEET.centreY, SHEET.right - 10, SHEET.centreY);
   ctx.setLineDash([]);
-  // Hack footholds.
+  // Hack footholds, on the fixed delivery line the house walked away from.
   ctx.fillStyle = '#33526e';
-  roundRect(ctx, SHEET.hackX - 26, SHEET.houseY - 34, 16, 68, 6);
+  roundRect(ctx, SHEET.hackX - 26, SHEET.centreY - 34, 16, 68, 6);
   ctx.fill();
 }
 
@@ -97,6 +102,96 @@ function drawHouse(ctx) {
   ctx.beginPath();
   ctx.arc(SHEET.houseX, SHEET.houseY, 7, 0, Math.PI * 2);
   ctx.fill();
+}
+
+// The house's birthplace, left behind as dashed ghost rings once it has
+// walked away: before and after in one frame, readable at thumbnail size.
+function drawGhostHouse(ctx, state) {
+  const house = state.house;
+  if (!house || fromBirthplaceMetres(house) < 0.4) return;
+  ctx.strokeStyle = 'rgba(18,58,92,0.55)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 9]);
+  for (const r of [SHEET.houseR, SHEET.houseR * 0.46]) {
+    ctx.beginPath();
+    ctx.arc(SHEET.originX, SHEET.originY, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(SHEET.originX, SHEET.originY, 7, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.font = '900 17px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(18,58,92,0.85)';
+  ctx.fillText('HOUSE BORN HERE', SHEET.originX - 168, SHEET.originY - SHEET.houseR - 14);
+}
+
+// The walk itself: a numbered trail of stops, gold where you pulled the
+// house, pink where the rival did, and a pill with the metres walked.
+function drawHouseTrail(ctx, state) {
+  const house = state.house;
+  if (!house || house.trail.length < 2) return;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 1; i < house.trail.length; i++) {
+    const a = house.trail[i - 1];
+    const b = house.trail[i];
+    ctx.strokeStyle = b.team === 'foe' ? 'rgba(164,19,60,0.9)' : 'rgba(150,100,0,0.95)';
+    ctx.lineWidth = 8;
+    ctx.setLineDash([2, 14]);
+    line(ctx, a.x, a.y, b.x, b.y);
+    ctx.setLineDash([]);
+    ctx.fillStyle = b.team === 'foe' ? '#ef476f' : '#ffd23f';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = '900 16px system-ui, sans-serif';
+    ctx.fillStyle = '#123a5c';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(i), b.x, b.y + 6);
+    ctx.textAlign = 'left';
+  }
+  const text = `HOUSE WALKED ${walkedMetres(house).toFixed(1)} m — IT NEVER WALKS BACK`;
+  ctx.font = '900 21px system-ui, sans-serif';
+  const w = ctx.measureText(text).width + 32;
+  ctx.fillStyle = 'rgba(90,45,0,0.92)';
+  roundRect(ctx, 64, 242, w, 42, 12);
+  ctx.fill();
+  ctx.fillStyle = '#ffe082';
+  ctx.fillText(text, 80, 270);
+}
+
+// Where the house goes next if this stone finishes shot: an arrow off the
+// button with the metres and compass of the pull, priced before delivery.
+function drawPullPreview(ctx, state) {
+  const pull = state.pullPreview;
+  const x2 = SHEET.houseX + pull.dx * 1.9;
+  const y2 = SHEET.houseY + pull.dy * 1.9;
+  const ang = Math.atan2(y2 - SHEET.houseY, x2 - SHEET.houseX);
+  ctx.strokeStyle = '#b8860b';
+  ctx.fillStyle = '#b8860b';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  line(ctx, SHEET.houseX, SHEET.houseY, x2, y2);
+  ctx.beginPath();
+  ctx.moveTo(x2 + Math.cos(ang) * 22, y2 + Math.sin(ang) * 22);
+  ctx.lineTo(x2 + Math.cos(ang + 2.55) * 20, y2 + Math.sin(ang + 2.55) * 20);
+  ctx.lineTo(x2 + Math.cos(ang - 2.55) * 20, y2 + Math.sin(ang - 2.55) * 20);
+  ctx.closePath();
+  ctx.fill();
+  const text = `SCORE HERE → HOUSE PULLS ${pull.metres.toFixed(1)} m ${pull.compass}`;
+  ctx.font = '900 18px system-ui, sans-serif';
+  const w = ctx.measureText(text).width + 28;
+  const px = Math.max(64, Math.min(940 - w, x2 - w / 2));
+  const py = Math.max(140, Math.min(600, y2 + 26));
+  ctx.fillStyle = 'rgba(255,210,63,0.95)';
+  roundRect(ctx, px, py, w, 38, 11);
+  ctx.fill();
+  ctx.fillStyle = '#3a2400';
+  ctx.fillText(text, px + 14, py + 26);
 }
 
 // Glide furrows: polished lanes left by sweeping. Drawn as one connected
@@ -168,8 +263,8 @@ function drawFurrows(ctx, furrows) {
     ctx.font = '900 19px system-ui, sans-serif';
     const depth = memoryDepth(furrows);
     const text = depth > 1
-      ? `SHEET MEMORY ${depth} ENDS DEEP — ghost lanes still steer stones`
-      : 'GLIDE FURROW — swept lane stays all end, rival can ride it';
+      ? `SHEET MEMORY ${depth} ENDS — ghost lanes still steer stones`
+      : 'GLIDE FURROW — swept lane stays, rival can ride it';
     const w = ctx.measureText(text).width + 30;
     ctx.fillStyle = 'rgba(6,45,80,0.88)';
     roundRect(ctx, 64, 596, w, 38, 12);
@@ -219,9 +314,6 @@ function drawSkipAtHouse(ctx, state) {
   ctx.fillStyle = '#ef476f';
   roundRect(ctx, x - 76, y + 42, 38, 12, 5);
   ctx.fill();
-  ctx.font = '900 13px system-ui, sans-serif';
-  ctx.fillStyle = '#7a1030';
-  ctx.fillText(`${state.foeShort} SKIP HOLDS THE BROOM`, x - 196, y - 58);
 }
 
 // Boards around the sheet carry the club banners — rink character, and the
@@ -229,7 +321,7 @@ function drawSkipAtHouse(ctx, state) {
 function drawBoards(ctx, state) {
   ctx.font = '900 17px system-ui, sans-serif';
   const banners = [
-    ['FROSTOTTER CURLING CLUB', 60], ['SWEEP A LANE · RIDE THE FURROW', 420],
+    ['FROSTOTTER CURLING CLUB', 60], ['SCORE · THE HOUSE WALKS · NEVER BACK', 400],
     [`${(state.sheetName || 'Millpond').toUpperCase()} SHEET`, 800],
   ];
   for (const [text, x] of banners) {
@@ -238,7 +330,7 @@ function drawBoards(ctx, state) {
   }
   ctx.fillStyle = 'rgba(174,230,255,0.9)';
   ctx.fillText('12 SKIPS · 18 TRIALS · 54 STARS · 24 FEATS', 60, SHEET.bottom + 18);
-  ctx.fillText('FROST CUP · SHEET REMEMBERS · RESURFACE x2', 560, SHEET.bottom + 18);
+  ctx.fillText('FROST CUP · BLANK FREEZES THE HOUSE', 560, SHEET.bottom + 18);
 }
 
 // While a stone slides: dotted line of travel to the called target, so the
@@ -428,9 +520,8 @@ function drawBrush(ctx, brush) {
 function drawSheetLabels(ctx, state) {
   ctx.font = 'bold 14px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(13,60,100,0.8)';
-  ctx.fillText('HACK', SHEET.hackX - 24, SHEET.houseY + 66);
+  ctx.fillText('HACK', SHEET.hackX - 24, SHEET.centreY + 66);
   ctx.fillText('HOG LINE', SHEET.hogX - 34, SHEET.bottom - 14);
-  ctx.fillText('HOUSE', SHEET.houseX - 30, SHEET.houseY - SHEET.houseR - 12);
   ctx.fillText(state.sheetName ? `${state.sheetName} sheet` : '', SHEET.left + 12, SHEET.bottom - 14);
 }
 

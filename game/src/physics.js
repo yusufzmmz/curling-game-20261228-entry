@@ -4,9 +4,14 @@
 // other stones as equal-mass discs. Glide furrows — the polished lanes a
 // sweep lays down — locally cut friction and straighten the curl, and they
 // persist for the whole end, so an early sweep changes later shots.
+// houseX/houseY are the CURRENT button: the house walks (house-walk.js)
+// and main.js keeps these in step, so scoring, AI and rendering all read
+// the house where it now stands. originX/originY is its birthplace and
+// centreY the fixed delivery line from the hack, which never moves.
 export const SHEET = {
   left: 36, right: 948, top: 118, bottom: 668,
   houseX: 790, houseY: 393, houseR: 146,
+  originX: 790, originY: 393, centreY: 393,
   hackX: 96, hogX: 330, teeX: 790, backX: 936,
   stoneR: 19,
 };

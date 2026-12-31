@@ -1,9 +1,12 @@
 // Deterministic screenshot setups (?shot=cover|cup|trial|steal). Each one
 // arranges a real board through the same state the game plays with, so the
-// screenshots are renders of the game's own code mid-action, and every one
-// shows a complete game: sheet from above, house, both teams' stones, a
-// brush trail, and end, hammer and score. No image editing anywhere.
+// screenshots are renders of the game's own code mid-action: sheet from
+// above, the house where it has WALKED to (ghost rings at its birthplace,
+// numbered trail of pulls), both teams' stones, a brush trail, and end,
+// hammer and score. Trail metres are summed from the trail geometry, so
+// every number on screen agrees with the picture. No image editing.
 import { SHEET, makeStone } from './physics.js';
+import { freshHouse, syncHouse } from './house-walk.js';
 
 function stoneAt(team, name, x, y, angle) {
   const s = makeStone(team, name, x, y);
@@ -19,8 +22,30 @@ function furrowLane(points, r, team, age) {
   return out;
 }
 
-// Cover: end 6, you hold hammer, your take-out is mid-slide with the brush
-// down and a furrow lane behind it; both teams crowd the house.
+// Place the house at the last trail stop. stops: [[x, y, end, team], ...]
+// after the birthplace; walkedPx is the true length of the dotted trail.
+function setHouse(state, stops) {
+  const house = freshHouse();
+  let prev = house.trail[0];
+  for (const [x, y, end, team] of stops) {
+    house.walkedPx += Math.hypot(x - prev.x, y - prev.y);
+    house.trail.push({ x, y, end, team });
+    prev = { x, y };
+  }
+  house.x = prev.x;
+  house.y = prev.y;
+  state.house = house;
+  syncHouse(house);
+}
+
+const BASE_FEATS = ['first-pull', 'grade-a', 'clean-hit', 'steal', 'blank-keep',
+  'lane-laid', 'lane-rider', 'braid', 'trial-clear', 'trial-perfect',
+  'beat-skip', 'cup-semi', 'cup-final'];
+
+// Cover: end 6, hammer yours, take-out mid-slide with the brush down. The
+// house has walked 4.7 m in five pulls and now sits south-west of its
+// dashed birthplace; your gold lane runs to where the rings ARE, the
+// ghost lane still points at where they were born.
 export function setupCover(state) {
   state.screen = 'play';
   state.mode = 'match';
@@ -30,46 +55,50 @@ export function setupCover(state) {
   state.scoreYou = 5;
   state.scoreFoe = 4;
   state.ends = [
-    { team: 'you', points: 2 }, { team: 'foe', points: 1 }, { team: null, points: 0 },
-    { team: 'you', points: 3 }, { team: 'foe', points: 3 },
+    { team: 'you', points: 2 }, { team: 'foe', points: 1 }, { team: 'you', points: 2 },
+    { team: 'foe', points: 3 }, { team: 'you', points: 1 },
   ];
+  setHouse(state, [
+    [730, 340, 1, 'you'], [782, 404, 2, 'foe'], [706, 420, 3, 'you'],
+    [648, 478, 4, 'foe'], [690, 442, 5, 'you'],
+  ]);
   state.stones = [
-    stoneAt('foe', 'Basalt', 806, 368, 0.4),
-    stoneAt('you', 'Ember', 762, 424, 1.1),
-    stoneAt('foe', 'Quill', 852, 438, 2.0),
-    stoneAt('you', 'Button', 724, 336, 0.2),
-    stoneAt('foe', 'Harbour', 664, 392, 1.5),
-    stoneAt('you', 'Lantern', 838, 318, 0.9),
+    stoneAt('foe', 'Basalt', 706, 424, 0.4),
+    stoneAt('you', 'Ember', 652, 478, 1.1),
+    stoneAt('foe', 'Quill', 744, 488, 2.0),
+    stoneAt('you', 'Button', 628, 402, 0.2),
+    stoneAt('foe', 'Harbour', 556, 428, 1.5),
+    stoneAt('you', 'Lantern', 736, 384, 0.9),
   ];
-  const shooter = stoneAt('you', 'Comet', 586, 382, 0.3);
+  const shooter = stoneAt('you', 'Comet', 486, 428, 0.3);
   shooter.moving = true;
   shooter.vx = 300;
-  shooter.vy = 14;
+  shooter.vy = 8;
   shooter.spin = 1;
   shooter.trail = [];
-  for (let i = 0; i < 26; i++) shooter.trail.push({ x: 586 - i * 13, y: 382 - i * 1.6 });
+  for (let i = 0; i < 26; i++) shooter.trail.push({ x: 486 - i * 13, y: 428 - i * 1.2 });
   state.stones.push(shooter);
   state.activeStone = shooter;
   state.phase = 'sliding';
   state.leftYou = 1;
   state.leftFoe = 0;
   state.furrows = [
-    // Ghost lanes from ends 3 and 5: faded, dashed, still steering.
-    ...furrowLane([[180, 540], [300, 516], [420, 486], [540, 452], [650, 424], [740, 404]], 44, 'you', 4),
-    ...furrowLane([[190, 238], [320, 262], [450, 300], [570, 340], [680, 372], [752, 388]], 42, 'foe', 1),
-    ...furrowLane([[210, 300], [300, 312], [390, 326], [480, 340], [570, 352], [660, 360], [740, 366]], 42, 'foe'),
-    ...furrowLane([[190, 452], [280, 440], [370, 428], [460, 416], [540, 406], [610, 398], [680, 394], [745, 392]], 46, 'you'),
+    // Ghost lane to the birthplace: a road to rings that are not there.
+    ...furrowLane([[190, 300], [320, 318], [450, 336], [570, 356], [680, 376], [760, 390]], 44, 'you', 4),
+    ...furrowLane([[190, 250], [320, 272], [450, 300], [570, 340], [660, 390], [720, 420]], 42, 'foe', 1),
+    ...furrowLane([[220, 340], [330, 352], [440, 368], [540, 392], [620, 414], [680, 430]], 42, 'foe'),
+    ...furrowLane([[200, 520], [310, 508], [420, 494], [520, 478], [600, 462], [660, 450]], 46, 'you'),
   ];
   state.resurfaces = 2;
-  state.brush = { x: 636, y: 398, angle: -0.25, active: true, visible: true, phase: 1.2 };
+  state.brush = { x: 536, y: 442, angle: -0.25, active: true, visible: true, phase: 1.2 };
   state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox', 'mink', 'goose'];
-  state.feats = ['first-stone', 'grade-a', 'clean-hit', 'steal', 'blank-keep', 'lane-laid', 'lane-rider', 'braid', 'trial-clear', 'trial-perfect', 'ten-stars', 'beat-skip', 'ladder-half', 'cup-semi', 'cup-final'];
+  state.feats = [...BASE_FEATS, 'hammer-two', 'memory-five'];
   state.totalStars = 29;
-  state.tracer = { peak: 318, travelled: 601, lastX: 586, lastY: 382 };
+  state.tracer = { peak: 318, travelled: 402, lastX: 486, lastY: 428 };
   state.lastGrade = 'A';
-  state.rivalPlan = 'LYNX PLANS: FREEZE THE BUTTON';
-  state.statusLine = 'Last stone, hammer in hand — five ends of lanes carry it.';
-  state.callout = 'TAKE-OUT ON LINE!';
+  state.rivalPlan = 'LYNX PLANS: PULL IT BACK NE';
+  state.statusLine = 'Hammer yours. Score wide and pull the house onto your gold lanes.';
+  state.callout = 'HOUSE WALKED 4.7 m — NEVER BACK!';
   state.calloutT = 2;
   state.sittingText = 'RIVAL SITTING 1';
   state.callId = 'takeout';
@@ -85,7 +114,7 @@ export function setupMenu(state) {
   state.broomIndex = 7;
   state.totalStars = 29;
   state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox', 'mink', 'goose'];
-  state.feats = ['first-stone', 'grade-a', 'clean-hit', 'steal', 'blank-keep', 'lane-laid', 'lane-rider', 'braid', 'trial-clear', 'trial-perfect', 'ten-stars', 'beat-skip', 'ladder-half', 'cup-semi', 'cup-final'];
+  state.feats = [...BASE_FEATS, 'hammer-two', 'memory-five'];
   state.frozen = true;
 }
 
@@ -102,8 +131,9 @@ export function setupTrials(state) {
   state.frozen = true;
 }
 
-// Second shot: Frost Cup final vs Yuki Yak, end 7, a raise being swept in
-// on Summit ice with five ends of braided lanes under it.
+// Second shot: Frost Cup final vs Yuki Yak, end 7. A blank froze the house
+// in end 4; five pulls have walked it 4.6 m west, and your raise is being
+// swept in to score two and drag it farther onto gold ice.
 export function setupCup(state) {
   setupCover(state);
   state.cup = true;
@@ -113,9 +143,38 @@ export function setupCup(state) {
   state.scoreYou = 6;
   state.scoreFoe = 5;
   state.ends = [
-    { team: 'you', points: 2 }, { team: 'foe', points: 1 }, { team: 'you', points: 1 },
+    { team: 'you', points: 2 }, { team: 'foe', points: 2 }, { team: 'you', points: 1 },
     { team: null, points: 0 }, { team: 'foe', points: 3 }, { team: 'you', points: 3 },
   ];
+  setHouse(state, [
+    [726, 352, 1, 'you'], [676, 414, 2, 'foe'], [720, 470, 3, 'you'],
+    [646, 452, 5, 'foe'], [668, 392, 6, 'you'],
+  ]);
+  state.stones = [
+    stoneAt('you', 'Ember', 650, 376, 1.1),
+    stoneAt('foe', 'Basalt', 706, 424, 0.4),
+    stoneAt('you', 'Button', 614, 430, 0.2),
+    stoneAt('foe', 'Quill', 724, 348, 2.0),
+    stoneAt('foe', 'Harbour', 548, 380, 1.5),
+    stoneAt('you', 'Lantern', 700, 452, 0.9),
+  ];
+  const shooter = stoneAt('you', 'Comet', 470, 404, 0.3);
+  shooter.moving = true;
+  shooter.vx = 280;
+  shooter.vy = -6;
+  shooter.spin = -1;
+  shooter.trail = [];
+  for (let i = 0; i < 26; i++) shooter.trail.push({ x: 470 - i * 13, y: 404 + i * 0.8 });
+  state.stones.push(shooter);
+  state.activeStone = shooter;
+  state.shotStone = state.stones[0];
+  state.furrows = [
+    ...furrowLane([[190, 310], [320, 330], [450, 350], [570, 368], [680, 384], [760, 392]], 44, 'you', 3),
+    ...furrowLane([[200, 470], [320, 458], [440, 444], [550, 428], [630, 412]], 42, 'foe', 1),
+    ...furrowLane([[220, 360], [340, 366], [460, 376], [560, 386], [640, 394]], 46, 'you'),
+  ];
+  state.brush = { x: 520, y: 418, angle: 0.2, active: true, visible: true, phase: 0.7 };
+  state.tracer = { peak: 296, travelled: 386, lastX: 470, lastY: 404 };
   state.foeName = 'Yuki Yak';
   state.foeShort = 'YAK';
   state.foeId = 'yak';
@@ -124,40 +183,67 @@ export function setupCup(state) {
   state.sheetIndex = 6;
   state.broomIndex = 7;
   state.callId = 'raise';
-  state.callout = 'RAISE FOR TWO!';
+  state.callout = 'RAISE FOR TWO — PULL IT WEST!';
   state.sittingText = 'YOU SITTING 1';
-  state.rivalPlan = 'YAK PLANS: PEEL THE GUARD';
-  state.statusLine = 'Cup final, end 7: raise your guard in and sit two.';
+  state.rivalPlan = 'YAK PLANS: PEEL, THEN PULL IT EAST';
+  state.statusLine = 'Cup final, end 7. The blank froze the house; your last score dragged it west.';
   state.leftYou = 1;
   state.leftFoe = 1;
   state.frozen = true;
 }
 
-// Third shot: a Skip Trial in play — Double Trouble, one hit for both red
-// stones, brush down, goal and stars on screen.
+// Third shot: the Pull the House trial, aiming. The rings already stand
+// walked south-west of their ghost birthplace; the aim ghost rests wide
+// and the pull preview prices the next walk before the stone is thrown.
 export function setupTrialPlay(state) {
   setupCover(state);
   state.mode = 'trial';
+  state.trialIndex = 17;
   state.end = 1;
   state.endsTotal = 1;
   state.ends = [];
   state.hammer = 'you';
   state.scoreYou = 0;
   state.scoreFoe = 0;
+  setHouse(state, [
+    [726, 352, 1, 'you'], [676, 414, 2, 'foe'], [668, 452, 5, 'you'],
+  ]);
+  state.stones = [
+    stoneAt('foe', 'Basalt', 686, 434, 0.4),
+    stoneAt('you', 'Lantern', 612, 420, 0.9),
+    stoneAt('foe', 'Harbour', 540, 440, 1.5),
+  ];
+  state.activeStone = null;
+  state.shotStone = state.stones[0];
+  state.phase = 'aim';
+  state.turn = 'you';
+  state.callId = 'draw';
+  state.weight = 0.4;
+  state.spin = 1;
+  state.aimAngle = 0.13;
+  state.furrows = [
+    ...furrowLane([[200, 300], [330, 322], [460, 348], [580, 380], [680, 408]], 44, 'foe', 1),
+    ...furrowLane([[210, 520], [330, 508], [450, 496], [560, 486], [630, 480]], 46, 'you'),
+  ];
+  state.brush = { x: 610, y: 400, angle: -0.2, active: false, visible: false, phase: 1.9 };
+  state.tracer = null;
+  state.lastGrade = '';
   state.foeName = 'Trial';
   state.foeShort = 'TRIAL';
   state.foeId = '';
-  state.modeLabel = 'TRIAL: DOUBLE TROUBLE';
+  state.modeLabel = 'TRIAL: PULL THE HOUSE';
   state.sittingText = 'TRIAL SITTING 1';
-  state.callout = 'ONE HIT, BOTH REDS!';
-  state.rivalPlan = 'GOAL: REMOVE BOTH RED STONES';
-  state.statusLine = 'Trial 5 of 18. 29/54 stars held.';
-  state.leftYou = 1;
+  state.callout = 'SCORE WIDE — PULL IT SOUTH!';
+  state.rivalPlan = 'GOAL: SCORE WIDE, DRAG HOUSE SOUTH';
+  state.statusLine = 'Trial 18 of 18. 29/54 stars. Aim wide: the preview prices the pull.';
+  state.leftYou = 2;
   state.leftFoe = 0;
   state.frozen = true;
 }
 
-// Fourth shot: a steal being swept home in end 8, scoreboard tight.
+// Fourth shot: end 8, 6-6, no hammer. Six pulls have walked the house
+// 5.1 m to the south-west corner of the sheet; your draw is being swept
+// home to sit two and steal the match on geography you dragged there.
 export function setupSteal(state) {
   setupCover(state);
   state.end = 8;
@@ -165,34 +251,49 @@ export function setupSteal(state) {
   state.scoreYou = 6;
   state.scoreFoe = 6;
   state.ends = [
-    { team: 'you', points: 2 }, { team: 'foe', points: 1 }, { team: null, points: 0 },
-    { team: 'you', points: 3 }, { team: 'foe', points: 3 }, { team: 'foe', points: 2 },
-    { team: 'you', points: 1 },
+    { team: 'you', points: 2 }, { team: 'foe', points: 1 }, { team: 'you', points: 1 },
+    { team: 'foe', points: 3 }, { team: null, points: 0 }, { team: 'you', points: 3 },
+    { team: 'foe', points: 2 },
   ];
-  // You truly sit two: your counters are closest, rival pushed wide.
-  state.stones[0].x = 868; state.stones[0].y = 322;
-  state.stones[5].x = 820; state.stones[5].y = 362;
-  const draw = state.stones[state.stones.length - 1];
-  draw.x = 668;
-  draw.y = 448;
-  draw.vx = 150;
-  draw.vy = -38;
+  setHouse(state, [
+    [714, 362, 1, 'you'], [752, 430, 2, 'foe'], [676, 458, 3, 'you'],
+    [716, 512, 4, 'foe'], [640, 492, 6, 'you'], [622, 486, 7, 'foe'],
+  ]);
+  state.stones = [
+    stoneAt('you', 'Ember', 604, 468, 1.1),
+    stoneAt('you', 'Button', 648, 512, 0.2),
+    stoneAt('foe', 'Basalt', 676, 452, 0.4),
+    stoneAt('foe', 'Quill', 580, 530, 2.0),
+    stoneAt('foe', 'Harbour', 500, 470, 1.5),
+    stoneAt('you', 'Lantern', 700, 520, 0.9),
+  ];
+  const draw = stoneAt('you', 'Comet', 430, 500, 0.3);
+  draw.moving = true;
+  draw.vx = 170;
+  draw.vy = -14;
+  draw.spin = 1;
   draw.trail = [];
-  for (let i = 0; i < 24; i++) draw.trail.push({ x: 668 - i * 14, y: 448 + i * 2.2 });
-  state.brush = { x: 716, y: 442, angle: 0.35, active: true, visible: true, phase: 2.6 };
+  for (let i = 0; i < 24; i++) draw.trail.push({ x: 430 - i * 14, y: 500 + i * 1.8 });
+  state.stones.push(draw);
+  state.activeStone = draw;
+  state.shotStone = state.stones[0];
+  state.brush = { x: 478, y: 506, angle: 0.35, active: true, visible: true, phase: 2.6 };
   state.furrows = [
-    ...furrowLane([[180, 250], [310, 282], [440, 322], [560, 362], [670, 392], [748, 402]], 42, 'foe', 2),
-    ...furrowLane([[190, 560], [320, 528], [450, 492], [570, 460], [680, 438], [752, 424]], 44, 'you', 4),
-    ...furrowLane([[230, 330], [330, 338], [430, 346], [530, 354], [630, 360], [720, 366]], 42, 'foe'),
-    ...furrowLane([[200, 512], [300, 500], [400, 488], [500, 476], [590, 464], [660, 452], [720, 438], [765, 424]], 48, 'you'),
+    ...furrowLane([[190, 300], [320, 322], [450, 344], [570, 366], [690, 386], [770, 394]], 42, 'foe', 3),
+    ...furrowLane([[190, 560], [320, 540], [450, 522], [560, 508], [620, 498]], 46, 'you', 2),
+    ...furrowLane([[220, 430], [340, 444], [460, 460], [550, 476], [610, 486]], 44, 'you'),
+    ...furrowLane([[230, 350], [350, 380], [470, 412], [570, 444], [640, 470]], 42, 'foe'),
   ];
   state.resurfaces = 1;
-  state.statusLine = 'End 8, no hammer: sweep the draw in and steal the match.';
-  state.callout = 'STEAL INCOMING +2';
+  state.feats = [...BASE_FEATS, 'hammer-two', 'memory-five', 'no-way-back'];
+  state.tracer = { peak: 244, travelled: 348, lastX: 430, lastY: 500 };
+  state.statusLine = 'End 8, no hammer, 6-6. Sweep the draw in and steal it.';
+  state.callout = 'STEAL +2 — HOUSE WALKED 5.1 m';
   state.sittingText = 'YOU SITTING 2';
   state.leftYou = 0;
   state.leftFoe = 1;
-  state.shotStone = state.stones[1];
+  state.rivalPlan = 'LYNX PLANS: HIT AND PULL IT EAST';
+  state.callId = 'draw';
   state.frozen = true;
 }
 

@@ -1,9 +1,12 @@
 // The rival skip's brain. It reads the same board the player sees and picks
 // a real curling shot: hit when you sit shot, guard a lead, draw when the
 // house is open, freeze late, and blank rather than give up the hammer.
-// Each named skip bends those choices with nerve/guard/accuracy from data.
+// It also plays the housewalk: its scoring draws land wide on its own
+// side, so a scored end drags the rings onto pink ice and away from
+// yours. Each named skip bends those choices with nerve/guard/accuracy.
 import { SHEET, distToButton, inHouse } from './physics.js';
 import { scoreEnd } from './match.js';
+import { houseIce } from './house-walk.js';
 
 function jitter(amount, rng) {
   return (rng() * 2 - 1) * amount;
@@ -22,9 +25,41 @@ export function readFurrows(furrows) {
   return { yourLane: strength('you'), myLane: strength('foe') };
 }
 
+// Where the rival wants the house to walk: toward the centroid of its own
+// remembered lanes near the rings, or straight away from yours. Returns a
+// unit vector; its draws are offset along it so scoring pulls the house.
+export function pullDirection(furrows, house) {
+  const centroid = (team) => {
+    const near = (furrows || []).filter((f) =>
+      (team === 'foe' ? f.team === 'foe' : f.team !== 'foe') &&
+      Math.hypot(f.x - house.x, f.y - house.y) < 340);
+    if (!near.length) return null;
+    return {
+      x: near.reduce((s, f) => s + f.x, 0) / near.length,
+      y: near.reduce((s, f) => s + f.y, 0) / near.length,
+    };
+  };
+  const mine = centroid('foe');
+  const yours = centroid('you');
+  let dx = 0;
+  let dy = 1;
+  if (mine) { dx = mine.x - house.x; dy = mine.y - house.y; }
+  else if (yours) { dx = house.x - yours.x; dy = house.y - yours.y; }
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: dx / len, y: dy / len };
+}
+
 export function chooseShot(skip, ctx) {
   const { stones, stonesLeft, hammer, rng } = ctx;
   const lanes = readFurrows(ctx.furrows);
+  const house = ctx.house || { x: SHEET.houseX, y: SHEET.houseY };
+  const pull = pullDirection(ctx.furrows, house);
+  const ice = houseIce(ctx.furrows, house);
+  // A wide draw on the rival's side: still scores, and drags the house.
+  const wideDraw = (spread) => ({
+    x: SHEET.houseX + pull.x * 62 + jitter(spread, rng),
+    y: SHEET.houseY + pull.y * 62 + jitter(spread, rng),
+  });
   const mine = stones.filter((s) => s.team === 'foe' && !s.removed);
   const yours = stones.filter((s) => s.team === 'you' && !s.removed);
   const sittingNow = scoreEnd(stones);
@@ -46,7 +81,8 @@ export function chooseShot(skip, ctx) {
     if (rng() < skip.guard) {
       plan = { call: 'Guard', targetX: SHEET.houseX - 190, targetY: myShot.y, weight: 0.4, reason: `${skip.name} guards the shot stone` };
     } else {
-      plan = { call: 'Draw', targetX: SHEET.houseX + jitter(40, rng), targetY: SHEET.houseY + jitter(46, rng), weight: 0.53, reason: `${skip.name} draws a second counter` };
+      const t = wideDraw(30);
+      plan = { call: 'Draw', targetX: t.x, targetY: t.y, weight: 0.53, reason: `${skip.name} draws a second counter, wide to pull the house` };
     }
   } else if (!yours.some(inHouse) && !mine.some(inHouse)) {
     // Open house: with hammer late, blanking is a real option for tacticians.
@@ -55,14 +91,18 @@ export function chooseShot(skip, ctx) {
     } else if (rng() < skip.guard * 0.7 && !iHaveHammer) {
       plan = { call: 'Corner Guard', targetX: SHEET.houseX - 165, targetY: SHEET.houseY - 105, weight: 0.41, reason: `${skip.name} posts a corner guard` };
     } else {
-      plan = { call: 'Draw', targetX: SHEET.houseX + jitter(30, rng), targetY: SHEET.houseY + jitter(38, rng), weight: 0.52, reason: `${skip.name} draws to the button` };
+      const t = wideDraw(26);
+      plan = { call: 'Draw', targetX: t.x, targetY: t.y, weight: 0.52, reason: ice.you > 0.6
+        ? `${skip.name} draws wide — scoring drags the house off your ice`
+        : `${skip.name} draws wide to pull the house onto pink ice` };
     }
   } else if (lanes.yourLane > lanes.myLane + 2) {
     // Your remembered lane is the best road in: ride it and make you
     // regret every sweep that laid it.
     plan = { call: 'Draw', targetX: SHEET.houseX - 10, targetY: SHEET.houseY + jitter(30, rng), weight: 0.47, reason: `${skip.name} rides YOUR remembered lane in` };
   } else {
-    plan = { call: 'Draw', targetX: SHEET.houseX - 18, targetY: SHEET.houseY + jitter(52, rng), weight: 0.51, reason: `${skip.name} draws around cover` };
+    const t = wideDraw(34);
+    plan = { call: 'Draw', targetX: t.x, targetY: t.y, weight: 0.51, reason: `${skip.name} draws around cover, wide to pull the house` };
   }
 
   // Delivery error: better skips miss by less. Aim is solved in main.js from
