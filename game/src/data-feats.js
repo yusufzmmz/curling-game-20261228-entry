@@ -1,4 +1,4 @@
-// Twenty-four named feats. Each one is earned by a real event in play
+// Twenty-eight named feats. Each one is earned by a real event in play
 // (a house pulled, a steal, a blank that freezes the house, a cup round
 // won), checked in main.js where that event happens, counted on the HUD.
 export const FEATS = [
@@ -26,6 +26,10 @@ export const FEATS = [
   { id: 'cup-semi', name: 'Cup Semi-finalist', how: 'Win a Frost Cup quarter-final' },
   { id: 'cup-final', name: 'Cup Finalist', how: 'Reach the Frost Cup final' },
   { id: 'cup-holder', name: 'Frost Cup Holder', how: 'Beat Yuki Yak in the final' },
+  { id: 'sentinel-planted', name: 'Sentinel Planted', how: 'Score: your shot stone stays for next end' },
+  { id: 'sentinel-holds', name: 'Sentinel Holds', how: 'Your sentinel still stands when you score again' },
+  { id: 'sentinel-slayed', name: 'Sentinel Slayed', how: 'Remove the rival sentinel stone' },
+  { id: 'rack-craft', name: 'Rack Craft', how: 'Score shot stone with a trait stone you picked' },
 ];
 
 export function featName(id) {

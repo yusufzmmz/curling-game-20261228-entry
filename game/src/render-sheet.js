@@ -54,9 +54,11 @@ export function drawSheet(ctx, state) {
   if (state.aim && state.phase === 'aim') drawAim(ctx, state);
   if (state.phase === 'sliding' && state.activeStone) drawSlideLine(ctx, state);
   for (const stone of state.stones) if (!stone.removed) drawStone(ctx, stone, state);
+  drawImpacts(ctx, state.effects || []);
   drawSkipAtHouse(ctx, state);
   if (state.brush && state.brush.visible) drawBrush(ctx, state.brush);
   drawSheetLabels(ctx, state);
+  drawStoneRack(ctx, state);
   drawPlanStrip(ctx, state);
   if (state.rivalPlan) drawRivalPlan(ctx, state);
 }
@@ -329,8 +331,8 @@ function drawBoards(ctx, state) {
     ctx.fillText(text, x, SHEET.top - 8);
   }
   ctx.fillStyle = 'rgba(174,230,255,0.9)';
-  ctx.fillText('12 SKIPS · 18 TRIALS · 54 STARS · 24 FEATS', 60, SHEET.bottom + 18);
-  ctx.fillText('FROST CUP · BLANK FREEZES THE HOUSE', 560, SHEET.bottom + 18);
+  ctx.fillText('12 SKIPS · 20 TRIALS · 60 STARS · 28 FEATS', 60, SHEET.bottom + 18);
+  ctx.fillText('SENTINEL STAYS · BLANK FREEZES THE HOUSE', 560, SHEET.bottom + 18);
 }
 
 // While a stone slides: dotted line of travel to the called target, so the
@@ -458,7 +460,31 @@ export function drawStone(ctx, s, state) {
   ctx.moveTo(s.x - Math.cos(s.angle) * 10, s.y - Math.sin(s.angle) * 10);
   ctx.lineTo(s.x + Math.cos(s.angle) * 10, s.y + Math.sin(s.angle) * 10);
   ctx.stroke();
-  if (state && state.shotStone === s) {
+  if (s.sentinel) {
+    // The sentinel: last end's scoring stone, still standing. Double
+    // ring and a banner so the head start reads at thumbnail size.
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, SHEET.stoneR + 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = style.main;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, SHEET.stoneR + 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = '900 15px system-ui, sans-serif';
+    const label = `★ SENTINEL ${s.name.toUpperCase()}`;
+    const w = ctx.measureText(label).width + 18;
+    ctx.fillStyle = 'rgba(8,28,48,0.9)';
+    roundRect(ctx, s.x - w / 2, s.y - 58, w, 26, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ffe082';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, s.x, s.y - 40);
+    ctx.textAlign = 'left';
+  }
+  if (state && state.shotStone === s && !s.sentinel) {
     ctx.strokeStyle = '#ffb703';
     ctx.lineWidth = 3;
     ctx.setLineDash([6, 5]);
@@ -469,6 +495,35 @@ export function drawStone(ctx, s, state) {
     ctx.font = 'bold 14px system-ui, sans-serif';
     ctx.fillStyle = '#7a4d00';
     ctx.fillText('SHOT', s.x - 18, s.y - 28);
+  }
+}
+
+// Impact bursts: star shards and a shock ring where granite met granite.
+function drawImpacts(ctx, effects) {
+  for (const fx of effects) {
+    const k = fx.t / 0.55;
+    const r = 16 + k * (46 + fx.force / 6);
+    ctx.save();
+    ctx.globalAlpha = 1 - k;
+    ctx.strokeStyle = '#ffb703';
+    ctx.lineWidth = 4 - k * 2.4;
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffe082';
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + fx.force;
+      const d = r * (0.7 + (i % 3) * 0.22);
+      ctx.beginPath();
+      ctx.arc(fx.x + Math.cos(a) * d, fx.y + Math.sin(a) * d, 3.4 - k * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.font = '900 26px system-ui, sans-serif';
+    ctx.fillStyle = '#ff8f00';
+    ctx.textAlign = 'center';
+    ctx.fillText('💥', fx.x, fx.y - r - 6);
+    ctx.restore();
+    ctx.textAlign = 'left';
   }
 }
 
@@ -562,6 +617,39 @@ function drawPlanStrip(ctx, state) {
     ctx.fillStyle = '#ffffff';
     ctx.fillText(text, x + 13, 220);
     x += w + 10;
+  }
+}
+
+// The stone rack at the hack: your remaining granite in throwing order,
+// next stone ringed with its trait. Z/X reorders before delivery.
+function drawStoneRack(ctx, state) {
+  const rack = state.rackYou || [];
+  if (!rack.length || state.mode === 'trial') return;
+  ctx.font = '900 14px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(8,28,48,0.88)';
+  roundRect(ctx, 52, 492, 330, 52, 10);
+  ctx.fill();
+  ctx.fillStyle = '#ffe082';
+  ctx.fillText('YOUR RACK (Z/X pick granite)', 64, 512);
+  rack.slice(0, 8).forEach((name, i) => {
+    const cx = 78 + i * 38;
+    ctx.beginPath();
+    ctx.arc(cx, 530, 13, 0, Math.PI * 2);
+    ctx.fillStyle = i === 0 ? '#ffd23f' : 'rgba(255,210,63,0.45)';
+    ctx.fill();
+    ctx.strokeStyle = i === 0 ? '#ffffff' : 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = i === 0 ? 3 : 1.4;
+    ctx.stroke();
+    ctx.fillStyle = '#231a00';
+    ctx.font = '900 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(name.slice(0, 2).toUpperCase(), cx, 534);
+    ctx.textAlign = 'left';
+  });
+  if (state.nextStoneLabel) {
+    ctx.font = '900 15px system-ui, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(state.nextStoneLabel, 392, 530);
   }
 }
 

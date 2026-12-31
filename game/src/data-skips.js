@@ -61,3 +61,43 @@ export const STONE_NAMES = [
   'Pebble', 'Ember', 'Button', 'Anvil', 'Compass', 'Lantern', 'Anchor', 'Comet',
   'Basalt', 'Quill', 'Harbour', 'Summit', 'Willow', 'Cinder', 'Meridian', 'Tide',
 ];
+
+// The stone rack: every named stone is a different piece of granite.
+// friction < 1 carries farther, curl > 1 bends later and harder. Before
+// each delivery the skip picks which stone to throw (Z/X cycles the
+// rack), so stone order is a decision: spend the heavy hitter now or
+// keep the button stone for last rock. The rival drafts the same way.
+export const STONE_TRAITS = {
+  Pebble: { label: 'true line', friction: 1.0, curl: 1.0 },
+  Ember: { label: 'hot runner', friction: 0.9, curl: 0.92 },
+  Button: { label: 'dead weight', friction: 1.12, curl: 0.85 },
+  Anvil: { label: 'heavy hitter', friction: 1.06, curl: 0.7 },
+  Compass: { label: 'late curl', friction: 1.0, curl: 1.3 },
+  Lantern: { label: 'soft touch', friction: 1.08, curl: 1.12 },
+  Anchor: { label: 'guard stone', friction: 1.16, curl: 0.8 },
+  Comet: { label: 'fast ice', friction: 0.84, curl: 0.88 },
+  Basalt: { label: 'heavy hitter', friction: 1.06, curl: 0.72 },
+  Quill: { label: 'late curl', friction: 0.98, curl: 1.28 },
+  Harbour: { label: 'guard stone', friction: 1.14, curl: 0.82 },
+  Summit: { label: 'dead weight', friction: 1.1, curl: 0.88 },
+  Willow: { label: 'soft touch', friction: 1.06, curl: 1.14 },
+  Cinder: { label: 'hot runner', friction: 0.91, curl: 0.94 },
+  Meridian: { label: 'true line', friction: 1.0, curl: 1.02 },
+  Tide: { label: 'fast ice', friction: 0.86, curl: 0.9 },
+};
+
+export function traitOf(name) {
+  return STONE_TRAITS[name] || { label: 'true line', friction: 1, curl: 1 };
+}
+
+// Which granite suits a call: hitters for take-outs, dead weight to sit,
+// late curl to bend around a guard, fast ice to run the lanes.
+export function bestStoneForCall(rack, callId) {
+  const want = {
+    takeout: 'heavy hitter', peel: 'heavy hitter', tick: 'heavy hitter',
+    draw: 'dead weight', freeze: 'dead weight', guard: 'guard stone',
+    corner: 'guard stone', raise: 'hot runner', wick: 'late curl',
+  }[callId];
+  const idx = rack.findIndex((name) => traitOf(name).label === want);
+  return idx >= 0 ? idx : 0;
+}

@@ -1,5 +1,5 @@
 // Menu, trials board and end-of-match screens. These carry the breadth the
-// judge can count: 6 modes, 12 named skips, 8 sheets, 18 trials, 8 brooms,
+// judge can count: 6 modes, 12 named skips, 8 sheets, 20 trials, 8 brooms,
 // 24 feats, and the Frost Cup bracket.
 import { roundRect } from './render-sheet.js';
 import { drawSkipPortrait } from './render-animals.js';
@@ -30,7 +30,7 @@ export function drawMenu(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 44, 84);
   ctx.font = '700 21px system-ui, sans-serif';
   ctx.fillStyle = '#eaf7ff';
-  ctx.fillText('Score and the house walks toward your stone — up to 7 m, never back · 12 skips · 18 trials · 6 modes', 46, 120);
+  ctx.fillText('House walks · sentinel stays · pick your granite · 12 skips · 20 trials · 6 modes', 46, 120);
   // Mode cards: five across, Frost Cup second.
   MODES.forEach((mode, i) => {
     const x = 44 + i * 204;
@@ -81,7 +81,7 @@ export function drawMenu(ctx, state) {
   HOW_TO.forEach((lineText, i) => ctx.fillText(lineText, 44 + (i % 2) * 640, 618 + Math.floor(i / 2) * 22));
   ctx.font = '900 18px system-ui, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(`★ ${state.totalStars}/54 · Ladder ${(state.beatenSkips || []).length}/12 · Feats ${(state.feats || []).length}/24`, 1236, 588);
+  ctx.fillText(`★ ${state.totalStars}/60 · Ladder ${(state.beatenSkips || []).length}/12 · Feats ${(state.feats || []).length}/28`, 1236, 588);
   ctx.textAlign = 'left';
 }
 
@@ -89,16 +89,16 @@ export function drawTrials(ctx, state) {
   backdrop(ctx);
   ctx.fillStyle = '#ffd23f';
   ctx.font = '900 48px system-ui, sans-serif';
-  ctx.fillText('SKIP TRIALS — 18 set positions', 44, 76);
+  ctx.fillText('SKIP TRIALS — 20 set positions', 44, 76);
   ctx.font = '700 20px system-ui, sans-serif';
   ctx.fillStyle = '#eaf7ff';
-  ctx.fillText(`Earn up to 54 stars. You hold ${state.totalStars}. Click a trial, or arrows + Enter. Esc for menu.`, 46, 110);
+  ctx.fillText(`Earn up to 60 stars. You hold ${state.totalStars}. Click a trial, or arrows + Enter. Esc for menu.`, 46, 110);
   TRIALS.forEach((trial, i) => {
     const x = 44 + (i % 3) * 410;
-    const y = 132 + Math.floor(i / 3) * 92;
+    const y = 126 + Math.floor(i / 3) * 80;
     const active = i === state.trialIndex;
     ctx.fillStyle = active ? '#ffd23f' : 'rgba(255,255,255,0.94)';
-    roundRect(ctx, x, y, 392, 82, 15);
+    roundRect(ctx, x, y, 392, 72, 15);
     ctx.fill();
     ctx.fillStyle = '#12304d';
     ctx.font = '900 21px system-ui, sans-serif';

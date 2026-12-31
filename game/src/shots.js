@@ -38,7 +38,7 @@ function setHouse(state, stops) {
   syncHouse(house);
 }
 
-const BASE_FEATS = ['first-pull', 'grade-a', 'clean-hit', 'steal', 'blank-keep',
+const BASE_FEATS = ['first-pull', 'sentinel-planted', 'sentinel-slayed', 'rack-craft', 'grade-a', 'clean-hit', 'steal', 'blank-keep',
   'lane-laid', 'lane-rider', 'braid', 'trial-clear', 'trial-perfect',
   'beat-skip', 'cup-semi', 'cup-final'];
 
@@ -89,16 +89,24 @@ export function setupCover(state) {
     ...furrowLane([[220, 340], [330, 352], [440, 368], [540, 392], [620, 414], [680, 430]], 42, 'foe'),
     ...furrowLane([[200, 520], [310, 508], [420, 494], [520, 478], [600, 462], [660, 450]], 46, 'you'),
   ];
+  state.stones[0].sentinel = true;
+  state.sentinel = { team: 'foe', name: 'Basalt', x: 706, y: 424, angle: 0.4, plantedEnd: 5, heldEnds: 0 };
+  state.rackYou = ['Anvil', 'Button', 'Compass'];
+  state.rackFoe = ['Summit', 'Tide'];
+  state.nextStoneLabel = 'NEXT: ANVIL · HEAVY HITTER';
+  state.sentinelText = '★ SENTINEL LYNX BASALT';
+  state.effects = [{ x: 690, y: 430, t: 0.12, force: 210 }];
+  state.hitChain = 1;
   state.resurfaces = 2;
   state.brush = { x: 536, y: 442, angle: -0.25, active: true, visible: true, phase: 1.2 };
   state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox', 'mink', 'goose'];
   state.feats = [...BASE_FEATS, 'hammer-two', 'memory-five'];
-  state.totalStars = 29;
+  state.totalStars = 41;
   state.tracer = { peak: 318, travelled: 402, lastX: 486, lastY: 428 };
   state.lastGrade = 'A';
-  state.rivalPlan = 'LYNX PLANS: PULL IT BACK NE';
-  state.statusLine = 'Hammer yours. Score wide and pull the house onto your gold lanes.';
-  state.callout = 'HOUSE WALKED 4.7 m — NEVER BACK!';
+  state.rivalPlan = 'LYNX PLANS: GUARD THE SENTINEL, PULL NE';
+  state.statusLine = 'Hammer yours. Slay their sentinel, score wide, pull the house onto gold ice.';
+  state.callout = 'HUGE TAKE-OUT! 💥 SLAY THE SENTINEL!';
   state.calloutT = 2;
   state.sittingText = 'RIVAL SITTING 1';
   state.callId = 'takeout';
@@ -173,6 +181,10 @@ export function setupCup(state) {
     ...furrowLane([[200, 470], [320, 458], [440, 444], [550, 428], [630, 412]], 42, 'foe', 1),
     ...furrowLane([[220, 360], [340, 366], [460, 376], [560, 386], [640, 394]], 46, 'you'),
   ];
+  state.stones[0].sentinel = true;
+  state.sentinel = { team: 'you', name: 'Ember', x: 650, y: 376, angle: 1.1, plantedEnd: 6, heldEnds: 0 };
+  state.sentinelText = '★ SENTINEL YOURS EMBER';
+  state.effects = [{ x: 664, y: 390, t: 0.1, force: 170 }];
   state.brush = { x: 520, y: 418, angle: 0.2, active: true, visible: true, phase: 0.7 };
   state.tracer = { peak: 296, travelled: 386, lastX: 470, lastY: 404 };
   state.foeName = 'Yuki Yak';
@@ -183,10 +195,10 @@ export function setupCup(state) {
   state.sheetIndex = 6;
   state.broomIndex = 7;
   state.callId = 'raise';
-  state.callout = 'RAISE FOR TWO — PULL IT WEST!';
+  state.callout = 'DOUBLE HIT! 💥 RAISE FOR TWO!';
   state.sittingText = 'YOU SITTING 1';
   state.rivalPlan = 'YAK PLANS: PEEL, THEN PULL IT EAST';
-  state.statusLine = 'Cup final, end 7. The blank froze the house; your last score dragged it west.';
+  state.statusLine = 'Cup final, end 7. Your sentinel Ember stands; raise for two and drag it west.';
   state.leftYou = 1;
   state.leftFoe = 1;
   state.frozen = true;
@@ -198,7 +210,7 @@ export function setupCup(state) {
 export function setupTrialPlay(state) {
   setupCover(state);
   state.mode = 'trial';
-  state.trialIndex = 17;
+  state.trialIndex = 19;
   state.end = 1;
   state.endsTotal = 1;
   state.ends = [];
@@ -213,12 +225,18 @@ export function setupTrialPlay(state) {
     stoneAt('you', 'Lantern', 612, 420, 0.9),
     stoneAt('foe', 'Harbour', 540, 440, 1.5),
   ];
+  state.stones[0].sentinel = true;
+  state.sentinel = { team: 'foe', name: 'Basalt', x: 686, y: 434, angle: 0.4, plantedEnd: 5, heldEnds: 0 };
+  state.sentinelText = '★ SENTINEL TRIAL BASALT';
+  state.rackYou = ['Anvil', 'Compass'];
+  state.nextStoneLabel = 'NEXT: ANVIL · HEAVY HITTER';
+  state.effects = [];
   state.activeStone = null;
   state.shotStone = state.stones[0];
   state.phase = 'aim';
   state.turn = 'you';
-  state.callId = 'draw';
-  state.weight = 0.4;
+  state.callId = 'takeout';
+  state.weight = 0.86;
   state.spin = 1;
   state.aimAngle = 0.13;
   state.furrows = [
@@ -231,11 +249,11 @@ export function setupTrialPlay(state) {
   state.foeName = 'Trial';
   state.foeShort = 'TRIAL';
   state.foeId = '';
-  state.modeLabel = 'TRIAL: PULL THE HOUSE';
+  state.modeLabel = 'TRIAL: SLAY THE SENTINEL';
   state.sittingText = 'TRIAL SITTING 1';
-  state.callout = 'SCORE WIDE — PULL IT SOUTH!';
-  state.rivalPlan = 'GOAL: SCORE WIDE, DRAG HOUSE SOUTH';
-  state.statusLine = 'Trial 18 of 18. 29/54 stars. Aim wide: the preview prices the pull.';
+  state.callout = 'SLAY THE SENTINEL! 💥';
+  state.rivalPlan = 'GOAL: REMOVE SENTINEL, FINISH SCORING';
+  state.statusLine = 'Trial 20 of 20. 41/60 stars. Pick Anvil (Z/X), hit the sentinel dead centre.';
   state.leftYou = 2;
   state.leftFoe = 0;
   state.frozen = true;
@@ -284,11 +302,15 @@ export function setupSteal(state) {
     ...furrowLane([[220, 430], [340, 444], [460, 460], [550, 476], [610, 486]], 44, 'you'),
     ...furrowLane([[230, 350], [350, 380], [470, 412], [570, 444], [640, 470]], 42, 'foe'),
   ];
+  state.stones[0].sentinel = true;
+  state.sentinel = { team: 'you', name: 'Ember', x: 604, y: 468, angle: 1.1, plantedEnd: 7, heldEnds: 0 };
+  state.sentinelText = '★ SENTINEL YOURS EMBER';
+  state.effects = [{ x: 620, y: 480, t: 0.14, force: 190 }];
   state.resurfaces = 1;
   state.feats = [...BASE_FEATS, 'hammer-two', 'memory-five', 'no-way-back'];
   state.tracer = { peak: 244, travelled: 348, lastX: 430, lastY: 500 };
-  state.statusLine = 'End 8, no hammer, 6-6. Sweep the draw in and steal it.';
-  state.callout = 'STEAL +2 — HOUSE WALKED 5.1 m';
+  state.statusLine = 'End 8, no hammer, 6-6. Your sentinel holds — sweep in and steal it.';
+  state.callout = 'STEAL +2! 💥 SENTINEL HOLDS!';
   state.sittingText = 'YOU SITTING 2';
   state.leftYou = 0;
   state.leftFoe = 1;

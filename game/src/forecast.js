@@ -29,6 +29,9 @@ export function forecastEnd(state) {
   // before a stone is thrown — that is what the walk is fought over.
   const ice = state.house ? houseIce(state.furrows || [], state.house) : { you: 0.5, foe: 0.5 };
   win += (ice.you - ice.foe) * 0.07;
+  // A standing sentinel is a stone already scored once: priced in.
+  const sentinel = (state.stones || []).find((s) => s.sentinel && !s.removed);
+  if (sentinel) win += sentinel.team === 'you' ? 0.09 : -0.09;
   if (leftYou === 0 && leftFoe === 0) blank = sit ? 0.02 : 0.96;
   win = Math.max(0.03, Math.min(0.94, win));
   blank = Math.max(0.02, Math.min(0.9, blank));
@@ -43,5 +46,6 @@ export function forecastEnd(state) {
     houseWalked: state.house ? walkedMetres(state.house) : 0,
     houseFromBirth: state.house ? fromBirthplaceMetres(state.house) : 0,
     houseIceYou: Math.round(ice.you * 100),
+    sentinelTeam: sentinel ? sentinel.team : null,
   };
 }

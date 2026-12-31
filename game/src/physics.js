@@ -59,8 +59,11 @@ export function stepStones(stones, furrows, ice, sweep, dt) {
       const speed = stoneSpeed(s);
       if (speed < 2.5) { s.vx = 0; s.vy = 0; s.moving = false; continue; }
       const lane = furrowAt(furrows, s.x, s.y);
-      let friction = BASE_FRICTION * ice.speed * (1 - 0.52 * lane * ice.pebble);
-      let curlScale = ice.curl * (1 - 0.62 * lane);
+      // The granite itself: rack traits (data-skips.js) scale friction
+      // and curl per stone, so which stone you throw changes the shot.
+      const trait = s.trait || { friction: 1, curl: 1 };
+      let friction = BASE_FRICTION * ice.speed * trait.friction * (1 - 0.52 * lane * ice.pebble);
+      let curlScale = ice.curl * trait.curl * (1 - 0.62 * lane);
       // Sweeping just ahead of the stone polishes the pebble: less friction,
       // straighter line, and it lays the furrow the next stones will read.
       if (sweep && sweep.active) {
@@ -139,7 +142,8 @@ export function stepStones(stones, furrows, ice, sweep, dt) {
 
 // Predicted resting point for the aim ghost: simulate a lone stone with the
 // same friction and curl (no collisions), reading the furrows already laid.
-export function predictStop(x, y, angle, weight, spin, furrows, ice) {
+export function predictStop(x, y, angle, weight, spin, furrows, ice, trait) {
+  const granite = trait || { friction: 1, curl: 1 };
   const speed = 170 + weight * 330;
   let vx = Math.cos(angle) * speed;
   let vy = Math.sin(angle) * speed;
@@ -150,9 +154,9 @@ export function predictStop(x, y, angle, weight, spin, furrows, ice) {
     const sp = Math.hypot(vx, vy);
     if (sp < 3) break;
     const lane = furrowAt(furrows, px, py);
-    const friction = BASE_FRICTION * ice.speed * (1 - 0.52 * lane * ice.pebble);
+    const friction = BASE_FRICTION * ice.speed * granite.friction * (1 - 0.52 * lane * ice.pebble);
     const slowFactor = Math.max(0, 1 - sp / 340);
-    const bend = CURL_ACCEL * ice.curl * (1 - 0.62 * lane) * spin * (0.25 + 0.95 * slowFactor);
+    const bend = CURL_ACCEL * ice.curl * granite.curl * (1 - 0.62 * lane) * spin * (0.25 + 0.95 * slowFactor);
     vx += (-vy / sp) * bend * 0.016;
     vy += (vx / sp) * bend * 0.016;
     const ns = Math.max(0, Math.hypot(vx, vy) - friction * 0.016);

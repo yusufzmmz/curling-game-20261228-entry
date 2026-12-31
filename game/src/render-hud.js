@@ -22,7 +22,7 @@ function drawTopBar(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 26, 42);
   ctx.font = '600 16px system-ui, sans-serif';
   ctx.fillStyle = '#bfe3f7';
-  ctx.fillText('score and the house walks — never back · 12 skips · 18 trials', 28, 70);
+  ctx.fillText('house walks · sentinel stays · pick your granite · 12 skips · 20 trials', 28, 70);
   // End / hammer / score: the three numbers that must read at thumbnail size.
   const boxes = [
     [`END ${state.end} / ${state.endsTotal}`, '#ffffff'],
@@ -122,6 +122,11 @@ function drawPanel(ctx, state) {
   ctx.fillStyle = '#aee6ff';
   ctx.fillText(`YOUR ICE ${fc.houseIceYou ?? 50}% · LANES ${fc.laneYou}% · RESURF x${state.resurfaces ?? 2}`, x + 18, y);
   y += 20;
+  ctx.fillStyle = '#ffe082';
+  ctx.font = '800 12px system-ui, sans-serif';
+  ctx.fillText(state.sentinelText || 'NO SENTINEL — SHEET CLEAR', x + 18, y);
+  ctx.font = '800 13px system-ui, sans-serif';
+  y += 20;
   // Measured shot stone: distance to the button, in centimetres.
   if (state.shotStone && !state.shotStone.removed) {
     const hx = state.house ? state.house.x : 790;
@@ -129,7 +134,7 @@ function drawPanel(ctx, state) {
     const cm = Math.round(Math.hypot(state.shotStone.x - hx, state.shotStone.y - hy) * 1.25);
     ctx.font = '900 16px system-ui, sans-serif';
     ctx.fillStyle = '#ffe082';
-    ctx.fillText(`SHOT: ${state.shotStone.team === 'you' ? 'YOU' : state.foeShort} ${cm} cm · FEATS ${(state.feats || []).length}/24`, x + 18, y);
+    ctx.fillText(`SHOT: ${state.shotStone.team === 'you' ? 'YOU' : state.foeShort} ${cm} cm · FEATS ${(state.feats || []).length}/28`, x + 18, y);
     y += 22;
   }
   // Club ladder: twelve skips, beaten ones filled gold, feats beside it.
@@ -166,7 +171,7 @@ function drawPanel(ctx, state) {
   ctx.fillText('SHOT CALL  (keys 1-9)', x + 18, y);
   y += 8;
   for (const call of state.shotCalls) {
-    y += 13.8;
+    y += 12.6;
     const active = call.id === state.callId;
     if (active) {
       ctx.fillStyle = '#ffd23f';

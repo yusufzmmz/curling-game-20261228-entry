@@ -71,15 +71,18 @@ export function chooseShot(skip, ctx) {
   let plan;
   if (yourShot && (!myShot || distToButton(yourShot) < distToButton(myShot))) {
     // You sit shot: hit it if brave or late, freeze against it if precise.
-    if (rng() < skip.nerve || lastStone) {
-      plan = { call: 'Take-out', targetX: yourShot.x, targetY: yourShot.y, weight: 0.84, reason: `${skip.name} calls the take-out` };
+    // Your sentinel is the first target of the end: it scored last end,
+    // dragged the house, and now has to be slain before it scores again.
+    if (rng() < skip.nerve || lastStone || yourShot.sentinel) {
+      plan = { call: 'Take-out', targetX: yourShot.x, targetY: yourShot.y, weight: 0.84, reason: yourShot.sentinel ? `${skip.name} hunts your SENTINEL first` : `${skip.name} calls the take-out` };
     } else {
       plan = { call: 'Freeze', targetX: yourShot.x - 34, targetY: yourShot.y, weight: 0.54, reason: `${skip.name} freezes to your stone` };
     }
   } else if (myShot && sittingNow.team === 'foe') {
-    // I sit shot: guard it, or draw a second counter behind cover.
-    if (rng() < skip.guard) {
-      plan = { call: 'Guard', targetX: SHEET.houseX - 190, targetY: myShot.y, weight: 0.4, reason: `${skip.name} guards the shot stone` };
+    // I sit shot: guard it, or draw a second counter behind cover. A
+    // standing sentinel gets its guard before anything else.
+    if (rng() < skip.guard || myShot.sentinel) {
+      plan = { call: 'Guard', targetX: SHEET.houseX - 190, targetY: myShot.y, weight: 0.4, reason: myShot.sentinel ? `${skip.name} guards the SENTINEL` : `${skip.name} guards the shot stone` };
     } else {
       const t = wideDraw(30);
       plan = { call: 'Draw', targetX: t.x, targetY: t.y, weight: 0.53, reason: `${skip.name} draws a second counter, wide to pull the house` };

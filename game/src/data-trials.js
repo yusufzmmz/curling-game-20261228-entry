@@ -1,4 +1,4 @@
-// Eighteen structured trials. Each one seeds a real end position (stones listed
+// Twenty structured trials. Each one seeds a real end position (stones listed
 // as [team, x, y] in sheet pixels, house centre at 790,390) and a goal the
 // scorer in match.js can check after the player's stones come to rest.
 // stars: [one-star, two-star, three-star] thresholds on the goal metric.
@@ -21,12 +21,14 @@ export const TRIALS = [
   { id: 'double-peel', name: 'Double Peel', goal: 'Remove both red stones with one hit', metric: 'remove2', stones: [['foe', 778, 384], ['foe', 806, 402], ['you', 850, 330]], throws: 1, stars: [1, 2, 2] },
   { id: 'button-or-bust', name: 'Button or Bust', goal: 'Finish closest to the button', metric: 'closest', stones: [['foe', 796, 386], ['foe', 762, 424]], throws: 1, stars: [70, 32, 12] },
   { id: 'house-pull', name: 'Pull the House', goal: 'Score wide and drag the walked house onto your lane', metric: 'score', house: [668, 452], trail: [[726, 352, 1, 'you'], [676, 414, 2, 'foe']], stones: [['foe', 686, 434], ['you', 612, 420], ['foe', 540, 440]], throws: 2, stars: [1, 1, 2] },
+  { id: 'sentinel-defence', name: 'Sentinel Defence', goal: 'Your sentinel stands shot: guard it and score', metric: 'score', sentinel: 0, stones: [['you', 796, 398], ['foe', 700, 470]], throws: 2, stars: [1, 1, 2] },
+  { id: 'slay-sentinel', name: 'Slay the Sentinel', goal: 'Remove their sentinel, finish scoring', metric: 'score', sentinel: 0, house: [668, 452], trail: [[726, 352, 1, 'foe'], [676, 414, 2, 'foe']], stones: [['foe', 686, 434], ['you', 612, 420], ['foe', 540, 440]], throws: 2, stars: [1, 1, 2] },
 ];
 
 export const MODES = [
   { id: 'match', name: 'Championship', blurb: '8 ends vs a named skip.' },
   { id: 'cup', name: 'Frost Cup', blurb: 'Quarter, semi, final. Lose and out.' },
-  { id: 'trials', name: 'Skip Trials', blurb: '18 set positions. Earn up to 54 stars.' },
+  { id: 'trials', name: 'Skip Trials', blurb: '20 set positions. Earn up to 60 stars.' },
   { id: 'duel', name: 'Hot-seat Duel', blurb: 'Two humans, one sheet, 6 ends.' },
   { id: 'doubles', name: 'Mixed Doubles', blurb: '5 stones, pre-placed guard.' },
   { id: 'lab', name: 'Shot Lab', blurb: 'Practice weight and curl.' },
@@ -46,6 +48,6 @@ export const HOW_TO = [
   'the brush to sweep: sweeping lays a GLIDE FURROW the sheet remembers.',
   'Score an end and the HOUSE WALKS toward your shot stone — wide scores',
   'drag it farther, up to 7 m a match, and it never walks back. Blank to',
-  'freeze it. Resurface (R) wipes lanes twice a match, never the walk.',
+  'freeze it. The scoring stone STAYS as next end SENTINEL. Z/X picks granite.',
   'Closest stone scores one per stone beating their best. Blank keeps hammer.',
 ];

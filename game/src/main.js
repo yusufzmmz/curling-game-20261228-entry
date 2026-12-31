@@ -3,7 +3,8 @@
 // ghost prediction, deliver, sweep while it slides (laying glide furrows),
 // then the rival skip answers. Score an end and the house walks toward
 // your shot stone for good; blank it and the house holds still.
-import { SKIPS, SHEETS, BROOMS, SHOT_CALLS, STONE_NAMES } from './data-skips.js';
+import { SKIPS, SHEETS, BROOMS, SHOT_CALLS, STONE_NAMES, traitOf, bestStoneForCall } from './data-skips.js';
+import { plantSentinel, sentinelStone, liveSentinel, sentinelHolding, sentinelLabel } from './sentinel.js';
 import { TRIALS, CUP_ROUNDS } from './data-trials.js';
 import { FEATS, featName } from './data-feats.js';
 import { SHEET, makeStone, stepStones, predictStop, stoneSpeed, inHouse } from './physics.js';
@@ -46,11 +47,12 @@ const state = {
   callout: '', calloutT: 0, statusLine: '', sittingText: '',
   foeName: 'Odo Otter', foeShort: 'OTTER', sheetName: 'Millpond',
   modeLabel: 'CHAMPIONSHIP', trial: null, trialThrowsLeft: 0,
-  aiTimer: 0, endTimer: 0, sweepHeld: false, lastFurrowAt: 0,
+  aiTimer: 0, endTimer: 0, effects: [], shake: 0, hitChain: 0, sweepHeld: false, lastFurrowAt: 0,
   endTitle: '', endLine: '', duelNames: ['Player 1', 'Player 2'],
   stats: { steals: 0, blanks: 0, hammerEnds: 0, hammerScores: 0 },
   beatenSkips: [], foeId: 'otter', lastGrade: '', rivalPlan: '', resurfaces: 2,
-  feats: [], cup: false, cupStage: 0, cupNext: false, foeAliveAtDeliver: 0, tracer: null,
+  feats: [], sentinel: null, rackYou: [], rackFoe: [], nextStoneLabel: '', sentinelText: '',
+  cup: false, cupStage: 0, cupNext: false, foeAliveAtDeliver: 0, tracer: null,
 };
 
 // Award a named feat once, from the real event that earns it.
@@ -94,7 +96,8 @@ function startMatch(mode, keepCup) {
   state.house = freshHouse();
   syncHouse(state.house);
   state.resurfaces = 2;
-  state.hammer = 'you';
+  state.sentinel = null;
+  state.hammer = 'foe'; // you throw first: action in the first seconds
   state.foeName = mode === 'duel' ? 'Player 2' : skip().name;
   state.foeId = mode === 'duel' ? '' : skip().id;
   state.lastGrade = '';
@@ -108,8 +111,20 @@ function startMatch(mode, keepCup) {
   state.screen = 'play';
 }
 
+function freshRack(team, count) {
+  const base = team === 'foe' ? STONE_NAMES.slice(8) : STONE_NAMES.slice(0, 8);
+  return base.slice(0, count);
+}
+
 function startEnd() {
   state.stones = [];
+  // The sentinel opens the end where it scored: a live stone, a head
+  // start, and the first target of the end.
+  const sentinel = sentinelStone(state.sentinel);
+  if (sentinel) state.stones.push(sentinel);
+  const perSide = state.mode === 'doubles' ? 5 : STONES_PER_END;
+  state.rackYou = freshRack('you', perSide);
+  state.rackFoe = freshRack('foe', perSide);
   // Mixed doubles: each end opens with a pre-placed centre guard for the
   // hammer team and a counter in the house for the other, 5 stones a side.
   if (state.mode === 'doubles') {
@@ -117,7 +132,7 @@ function startEnd() {
     guard.delivered = true;
     const counter = makeStone(state.hammer === 'you' ? 'foe' : 'you', 'Counter', SHEET.houseX + 40, SHEET.houseY - 30);
     counter.delivered = true;
-    state.stones = [guard, counter];
+    state.stones.push(guard, counter);
   }
   // Sheet memory: last end's lanes fade but stay. Only a resurface wipes.
   state.furrows = state.end > 1 ? ageFurrows(state.furrows) : [];
@@ -128,9 +143,9 @@ function startEnd() {
   state.turn = state.hammer === 'you' ? 'foe' : 'you';
   state.phase = 'aim';
   resetAim();
-  say(`End ${state.end}. ${state.hammer === 'you' ? 'You hold' : `${state.foeName} holds`} the hammer. House has walked ${walkedMetres(state.house).toFixed(1)} m and sits ${fromBirthplaceMetres(state.house).toFixed(1)} m from its birthplace. ${state.turn === 'you' ? 'Your stone.' : `${state.foeName} to throw.`}`);
+  say(`End ${state.end}. ${state.sentinel ? `${sentinelLabel(state.sentinel, state.foeShort)} — slay it or guard it. ` : ''}${state.hammer === 'you' ? 'You hold' : `${state.foeName} holds`} the hammer. House has walked ${walkedMetres(state.house).toFixed(1)} m and sits ${fromBirthplaceMetres(state.house).toFixed(1)} m from its birthplace. ${state.turn === 'you' ? 'Your stone.' : `${state.foeName} to throw.`}`);
   refreshSitting();
-  if (state.turn === 'foe' && vsAi()) state.aiTimer = 1.1;
+  if (state.turn === 'foe' && vsAi()) state.aiTimer = 0.55;
 }
 
 function startTrial(index) {
@@ -152,8 +167,12 @@ function startTrial(index) {
     const s = makeStone(team, STONE_NAMES[i + 8], x, y);
     s.delivered = true;
     s.angle = 0.5 + i;
+    if (trial.sentinel === i) s.sentinel = true;
     return s;
   });
+  state.sentinel = null;
+  state.rackYou = freshRack('you', trial.throws);
+  state.rackFoe = [];
   state.furrows = [];
   state.house = freshHouse();
   // The Pull the House trial starts with the rings already walked away
@@ -195,6 +214,9 @@ function startLab() {
   state.stones = [];
   state.furrows = [];
   state.house = freshHouse();
+  state.sentinel = null;
+  state.rackYou = freshRack('you', 8);
+  state.rackFoe = freshRack('foe', 8);
   syncHouse(state.house);
   state.leftYou = 8;
   state.leftFoe = 8;
@@ -237,7 +259,8 @@ function targetForCall() {
 
 function currentAim() {
   const target = targetForCall();
-  const ghost = predictStop(SHEET.hackX, SHEET.centreY, state.aimAngle, state.weight, state.spin, state.furrows, ice());
+  const nextName = (state.turn === 'you' ? state.rackYou : state.rackFoe)[0];
+  const ghost = predictStop(SHEET.hackX, SHEET.centreY, state.aimAngle, state.weight, state.spin, state.furrows, ice(), traitOf(nextName));
   return {
     callName: call().name, weight: state.weight, spin: state.spin,
     ghostX: ghost.x, ghostY: ghost.y, ghostPath: ghost.path,
@@ -246,8 +269,10 @@ function currentAim() {
 }
 
 function deliver(team, angle, weight, spin) {
-  const idx = state.thrownThisEnd;
-  const stone = makeStone(team, STONE_NAMES[(idx + (team === 'foe' ? 8 : 0)) % 16], SHEET.hackX, SHEET.centreY);
+  const rack = team === 'you' ? state.rackYou : state.rackFoe;
+  const name = rack.length ? rack.shift() : STONE_NAMES[state.thrownThisEnd % 16];
+  const stone = makeStone(team, name, SHEET.hackX, SHEET.centreY);
+  stone.trait = traitOf(name);
   const speed = 170 + weight * 330;
   stone.vx = Math.cos(angle) * speed;
   stone.vy = Math.sin(angle) * speed;
@@ -255,9 +280,12 @@ function deliver(team, angle, weight, spin) {
   stone.moving = true;
   stone.delivered = true;
   stone.swept = 0;
+  state.hitChain = 0;
   state.tracer = { peak: 0, travelled: 0, lastX: stone.x, lastY: stone.y };
   state.guardWatch = guardSnapshot(state.stones, state.thrownThisEnd, team);
   state.foeAliveAtDeliver = state.stones.filter((s) => s.team === 'foe' && !s.removed).length;
+  const foeSentinel = liveSentinel(state.stones);
+  state.sentinelAtDeliver = !!(foeSentinel && foeSentinel.team === 'foe' && team === 'you');
 
   state.stones.push(stone);
   state.activeStone = stone;
@@ -266,7 +294,7 @@ function deliver(team, angle, weight, spin) {
   if (team === 'you') state.leftYou = Math.max(0, state.leftYou - 1);
   else state.leftFoe = Math.max(0, state.leftFoe - 1);
   deliverThud();
-  say(`${team === 'you' ? 'Your' : state.foeName} stone ${stone.name} is away — sweep to bend and carry it!`);
+  say(`${team === 'you' ? 'Your' : state.foeName} stone ${stone.name} (${stone.trait.label}) is away — sweep to bend and carry it!`);
 }
 
 function humanDeliver() {
@@ -283,12 +311,16 @@ function aiDeliver() {
     house: state.house,
     rng,
   });
+  // The rival drafts granite for the call: hitter to hit, dead weight
+  // to sit, late curl to bend around cover.
+  const pick = bestStoneForCall(state.rackFoe, plan.call.toLowerCase().replace('-', ''));
+  if (pick > 0) { const [chosen] = state.rackFoe.splice(pick, 1); state.rackFoe.unshift(chosen); }
   // Solve angle so the ghost (with curl) lands near the planned target:
   // try a fan of angles and keep the predicted stop closest to target.
   let best = null;
   for (let da = -0.09; da <= 0.09; da += 0.006) {
     const angle = Math.atan2(plan.targetY - SHEET.centreY, plan.targetX - SHEET.hackX) + da;
-    const ghost = predictStop(SHEET.hackX, SHEET.centreY, angle, plan.weight, plan.spin, state.furrows, ice());
+    const ghost = predictStop(SHEET.hackX, SHEET.centreY, angle, plan.weight, plan.spin, state.furrows, ice(), traitOf(state.rackFoe[0]));
     const err = Math.hypot(ghost.x - plan.targetX, ghost.y - plan.targetY);
     if (!best || err < best.err) best = { angle, err };
   }
@@ -306,6 +338,12 @@ function refreshSitting() {
   state.sittingText = sit
     ? (sit.team === 'you' ? `YOU SITTING ${sit.count}` : `${state.foeShort} SITTING ${sit.count}`)
     : 'HOUSE OPEN — DRAW IN';
+  const live = liveSentinel(state.stones);
+  state.sentinelText = live
+    ? `★ SENTINEL ${live.team === 'you' ? 'YOURS' : state.foeShort} ${live.name.toUpperCase()}`
+    : 'NO SENTINEL — SHEET CLEAR';
+  const nextName = state.rackYou[0];
+  state.nextStoneLabel = nextName ? `NEXT: ${nextName.toUpperCase()} · ${traitOf(nextName).label.toUpperCase()}` : '';
 }
 
 function onStonesRest() {
@@ -331,9 +369,12 @@ function onStonesRest() {
     if (state.lastGrade === 'A') awardFeat('grade-a');
     if (d < 18) awardFeat('button-kiss');
     const foeGone = state.foeAliveAtDeliver - state.stones.filter((s) => s.team === 'foe' && !s.removed).length;
-    if (foeGone >= 1) awardFeat('clean-hit');
-    if (foeGone >= 2) awardFeat('double');
     const sitNow = sitting(state.stones);
+    refreshSitting();
+    if (foeGone >= 1) awardFeat('clean-hit');
+    if (state.sentinelAtDeliver && !liveSentinel(state.stones)) awardFeat('sentinel-slayed');
+    if (sitNow && sitNow.team === 'you' && state.shotStone === stone) awardFeat('rack-craft');
+    if (foeGone >= 2) awardFeat('double');
     if (stone.x > SHEET.hogX && stone.x < SHEET.teeX - 60 && sitNow && sitNow.team === 'you') awardFeat('guard-set');
     const nearFoe = state.stones.some((s) => s.team === 'foe' && !s.removed && Math.hypot(s.x - stone.x, s.y - stone.y) < 42);
     if (nearFoe && sitNow && sitNow.team === 'you' && inHouse(stone)) awardFeat('freeze');
@@ -360,7 +401,7 @@ function onStonesRest() {
   state.phase = 'aim';
   resetAim();
   if (state.turn === 'foe' && vsAi()) {
-    state.aiTimer = 1.15;
+    state.aiTimer = 0.55;
     say(`${state.foeName} studies the house…`);
   } else {
     say(state.mode === 'duel'
@@ -380,13 +421,16 @@ function finishEnd() {
   const pull = !blank && result.shot
     ? pullHouse(state.house, result.shot, result.team, state.end)
     : null;
-  shout(blank ? 'BLANK — HOUSE HOLDS STILL'
-    : `HOUSE WALKS ${pull.metres.toFixed(1)} m ${pull.compass}!`);
+  const sentinelHeld = sentinelHolding(state.stones) && result.team === (liveSentinel(state.stones) || {}).team;
+  state.sentinel = plantSentinel(result, state.end);
+  shout(blank ? 'BLANK — HOUSE HOLDS, NO SENTINEL'
+    : `HOUSE WALKS ${pull.metres.toFixed(1)} m ${pull.compass} — SENTINEL STAYS!`);
   if (result.team === 'you') scoreChime(result.points);
   say(blank
     ? `Blank end. ${state.hammer === 'you' ? 'You keep' : `${state.foeName} keeps`} the hammer, and the house holds still at ${walkedMetres(state.house).toFixed(1)} m walked.`
-    : `${result.team === 'you' ? 'You score' : `${state.foeName} scores`} ${result.points}, and the house walks ${pull.metres.toFixed(1)} m ${pull.compass} toward the shot stone — ${walkedMetres(state.house).toFixed(1)} m walked, never back. Score ${state.scoreYou}–${state.scoreFoe}.`);
-  if (result.team === 'you') awardFeat('first-pull');
+    : `${result.team === 'you' ? 'You score' : `${state.foeName} scores`} ${result.points}, the house walks ${pull.metres.toFixed(1)} m ${pull.compass}, and ${result.shot.name} STAYS as sentinel opening next end. Score ${state.scoreYou}–${state.scoreFoe}.`);
+  if (result.team === 'you') { awardFeat('first-pull'); awardFeat('sentinel-planted'); }
+  if (sentinelHeld && result.team === 'you') awardFeat('sentinel-holds');
   if (fromBirthplaceMetres(state.house) >= 3) awardFeat('long-walk');
   if (walkedMetres(state.house) >= 5) awardFeat('no-way-back');
   if (result.team === 'you' && state.hammer === 'foe') awardFeat('steal');
@@ -397,7 +441,7 @@ function finishEnd() {
   recordEndStats(state.stats, state.hammer, result);
   state.hammer = nextHammer(state.hammer, result.team);
   state.phase = 'endPause';
-  state.endTimer = 7;
+  state.endTimer = 4.5;
   if (state.end < state.endsTotal && vsAi()) {
     say(`Sheet memory is ${memoryDepth(state.furrows)} end(s) deep, house ${walkedMetres(state.house).toFixed(1)} m walked. Press R to RESURFACE (${state.resurfaces} left) and wipe every lane — the house stays where it walked — or Enter to play on.`);
   }
@@ -428,7 +472,7 @@ function finishMatch() {
   state.endLine = tied
     ? 'Honours shared on the sheet. One more end would settle it — press Enter for a rematch.'
     : youWon
-      ? `You walked the house ${walkedMetres(state.house).toFixed(1)} m and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/12 skips beaten. Feats ${state.feats.length}/24.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
+      ? `You walked the house ${walkedMetres(state.house).toFixed(1)} m and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/12 skips beaten. Feats ${state.feats.length}/28.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
       : `${state.foeName} (${skip().style}) took the key ends and dragged the house onto pink ice. Score wide to pull it back your way — or blank to freeze it.`;
   state.screen = 'matchEnd';
 }
@@ -479,6 +523,9 @@ function frame(now) {
 
 function update(dt) {
   if (state.calloutT > 0) state.calloutT -= dt;
+  state.shake = Math.max(0, state.shake - dt * 26);
+  for (const fx of state.effects) fx.t += dt;
+  state.effects = state.effects.filter((fx) => fx.t < 0.55);
   state.brush.phase = (state.brush.phase || 0) + dt * 14;
   if (state.screen !== 'play') return;
   if (state.phase === 'aim' && state.turn === 'foe' && vsAi()) {
@@ -533,7 +580,17 @@ function update(dt) {
     for (const ev of events) {
       if (ev.type === 'hit') {
         clack(ev.force);
-        if (ev.force > 150) shout('GRANITE CLASH!');
+        // Impact you can feel: burst, shake and a rising hit chain, so
+        // a take-out reads as an event, not a quiet nudge.
+        if (ev.force > 55) {
+          state.hitChain++;
+          state.shake = Math.min(9, ev.force / 26);
+          state.effects.push({ x: ev.b.x, y: ev.b.y, t: 0, force: ev.force });
+          shout(state.hitChain >= 3 ? 'TRIPLE CLASH! 💥'
+            : state.hitChain === 2 ? 'DOUBLE HIT! 💥'
+            : ev.force > 190 ? 'HUGE TAKE-OUT! 💥'
+            : ev.force > 120 ? 'GRANITE CLASH! 💥' : 'CLACK!');
+        }
       }
       if (ev.type === 'out') say(`${ev.stone.name} slides out of play.`);
     }
@@ -568,6 +625,17 @@ function layFurrow(x, y) {
 // ---- drawing ----------------------------------------------------------------
 function draw() {
   ctx.clearRect(0, 0, W, H);
+  if (state.shake > 0.2) {
+    ctx.save();
+    ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    drawInner();
+    ctx.restore();
+    return;
+  }
+  drawInner();
+}
+
+function drawInner() {
   if (state.screen === 'menu') return drawMenu(ctx, state);
   if (state.screen === 'trials') return drawTrials(ctx, state);
   if (state.screen === 'matchEnd') return drawMatchEnd(ctx, state);
@@ -586,7 +654,7 @@ function draw() {
     forecast: forecastEnd(state),
     controlsLine: state.phase === 'sliding'
       ? 'Hold SPACE / mouse + move brush to SWEEP — score, and the house walks toward your stone'
-      : 'Mouse aim · W/S weight · Q/E turn · 1-9 shot call · Click/Space deliver · Esc menu',
+      : 'Mouse aim · W/S weight · Q/E turn · Z/X pick granite · 1-9 call · Click deliver',
     broomLine: `${broom().name} · ${ice().name} ice`,
   };
   drawSheet(ctx, view);
@@ -640,10 +708,10 @@ function menuClick(p) {
 }
 function trialsClick(p) {
   uiClick();
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < TRIALS.length; i++) {
     const x = 44 + (i % 3) * 410;
-    const y = 132 + Math.floor(i / 3) * 92;
-    if (p.x >= x && p.x <= x + 392 && p.y >= y && p.y <= y + 82) return startTrial(i);
+    const y = 126 + Math.floor(i / 3) * 80;
+    if (p.x >= x && p.x <= x + 392 && p.y >= y && p.y <= y + 72) return startTrial(i);
   }
 }
 function startMode(i) {
@@ -678,10 +746,10 @@ window.addEventListener('keydown', (ev) => {
   }
   if (state.screen === 'trials') {
     if (k === 'escape') state.screen = 'menu';
-    if (k === 'arrowright') state.trialIndex = (state.trialIndex + 1) % 18;
-    if (k === 'arrowleft') state.trialIndex = (state.trialIndex + 17) % 18;
-    if (k === 'arrowdown') state.trialIndex = (state.trialIndex + 3) % 18;
-    if (k === 'arrowup') state.trialIndex = (state.trialIndex + 15) % 18;
+    if (k === 'arrowright') state.trialIndex = (state.trialIndex + 1) % TRIALS.length;
+    if (k === 'arrowleft') state.trialIndex = (state.trialIndex + TRIALS.length - 1) % TRIALS.length;
+    if (k === 'arrowdown') state.trialIndex = (state.trialIndex + 3) % TRIALS.length;
+    if (k === 'arrowup') state.trialIndex = (state.trialIndex + TRIALS.length - 3) % TRIALS.length;
     if (k === 'enter') startTrial(state.trialIndex);
     return;
   }
@@ -706,6 +774,12 @@ window.addEventListener('keydown', (ev) => {
   if (k === 's' || k === 'arrowdown') state.weight = Math.max(0.15, state.weight - 0.02);
   if (k === 'a' || k === 'arrowleft') state.aimAngle = Math.max(-0.32, state.aimAngle - 0.008);
   if (k === 'd' || k === 'arrowright') state.aimAngle = Math.min(0.32, state.aimAngle + 0.008);
+  if ((k === 'z' || k === 'x') && state.phase === 'aim' && state.rackYou.length > 1) {
+    if (k === 'z') state.rackYou.push(state.rackYou.shift());
+    else state.rackYou.unshift(state.rackYou.pop());
+    refreshSitting();
+    say(`Granite picked: ${state.rackYou[0]} (${traitOf(state.rackYou[0]).label}). Z/X cycles the rack.`);
+  }
   if (k === 'q') state.spin = -1;
   if (k === 'e') state.spin = 1;
   const called = SHOT_CALLS.find((c) => c.key === k);
