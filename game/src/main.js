@@ -15,6 +15,7 @@ import { freshHouse, syncHouse, pullHouse, previewPull, walkedMetres, fromBirthp
 import { forecastEnd } from './forecast.js';
 import { GAMBITS, gambitById, rivalGambit, gambitWon, gambitLine } from './gambit.js';
 import { gradeShot, gradeLine } from './shot-grade.js';
+import { startRecording, recordPoint, drawReplay } from './replay.js';
 import { drawSheet } from './render-sheet.js';
 import { drawHud } from './render-hud.js';
 import { drawMenu, drawTrials, drawMatchEnd } from './render-screens.js';
@@ -57,6 +58,7 @@ const state = {
   cup: false, cupStage: 0, cupNext: false, foeAliveAtDeliver: 0, tracer: null,
   gambitYou: 'two-or-bust', gambitFoe: 'wide-pull', gambitStreak: 0, gambitsWon: 0,
   gradeCm: 0, gradeStreak: 0, callTarget: null, sentinelTeamAtEndStart: null,
+  replay: null, replayOn: false,
 };
 
 // Award a named feat once, from the real event that earns it.
@@ -288,6 +290,8 @@ function deliver(team, angle, weight, spin) {
   stone.swept = 0;
   state.hitChain = 0;
   state.tracer = { peak: 0, travelled: 0, lastX: stone.x, lastY: stone.y };
+  state.replay = startRecording();
+  state.replayOn = false;
   state.guardWatch = guardSnapshot(state.stones, state.thrownThisEnd, team);
   state.callTarget = team === 'you' ? targetForCall() : null;
   state.foeAliveAtDeliver = state.stones.filter((s) => s.team === 'foe' && !s.removed).length;
@@ -637,6 +641,7 @@ function update(dt) {
       state.tracer.travelled += Math.hypot(state.activeStone.x - state.tracer.lastX, state.activeStone.y - state.tracer.lastY);
       state.tracer.lastX = state.activeStone.x;
       state.tracer.lastY = state.activeStone.y;
+      recordPoint(state.replay, state.activeStone, sp);
     }
     const fastest = Math.max(0, ...state.stones.map(stoneSpeed));
     setRumble(fastest);
@@ -697,6 +702,7 @@ function drawInner() {
     gradeLine: gradeLine(state.lastGrade, state.gradeCm, state.gradeStreak),
   };
   drawSheet(ctx, view);
+  drawReplay(ctx, view);
   drawHud(ctx, view);
 }
 
@@ -824,6 +830,7 @@ window.addEventListener('keydown', (ev) => {
     state.gambitYou = GAMBITS[(i + 1) % GAMBITS.length].id;
     say(`Gambit declared: ${gambitById(state.gambitYou).name} — ${gambitById(state.gambitYou).promise}. Win it: +1 resurface. ${state.foeShort} declares ${gambitById(state.gambitFoe).name}.`);
   }
+  if (k === 'v') { state.replayOn = !state.replayOn; say(state.replayOn ? 'Replay: last stone ghost line + speed graph. V hides it.' : 'Replay hidden.'); }
   if (k === 'q') state.spin = -1;
   if (k === 'e') state.spin = 1;
   const called = SHOT_CALLS.find((c) => c.key === k);

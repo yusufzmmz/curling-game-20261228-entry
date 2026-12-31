@@ -117,6 +117,8 @@ export function setupCover(state) {
   state.sittingText = 'RIVAL SITTING 1';
   state.callId = 'takeout';
   state.shotStone = state.stones[0];
+  state.replayOn = true;
+  state.replay = { peak: 318, points: shooter.trail.slice().reverse().map((p, i) => ({ x: p.x, y: p.y, speed: 318 - i * 7 })) };
   state.frozen = true;
 }
 
