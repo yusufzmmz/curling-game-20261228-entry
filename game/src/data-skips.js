@@ -1,24 +1,26 @@
-// Sixteen named rival skips. Each one is a different decision-maker, not a reskin:
+// Sixteen named rival skips, each with a club FORM rating (-3..+4) that
+// really shifts delivery error in ai.js and shows on the menu card.
+// Each one is a different decision-maker, not a reskin:
 // accuracy is delivery error in pixels, nerve is how often they choose the
 // aggressive take-out, guard is how often they protect a lead with a guard,
 // and sweep is how hard their front end works a stone home.
 export const SKIPS = [
-  { id: 'wren', name: 'Willa Wren', rink: 'Hedgerow Rink', crest: 'WREN', color: '#e8b13a', accuracy: 26, nerve: 0.25, guard: 0.55, sweep: 0.45, style: 'Draw artist — paints the button, rarely hits' },
-  { id: 'otter', name: 'Odo Otter', rink: 'Millpond Curling Club', crest: 'OTTER', color: '#39c2d7', accuracy: 21, nerve: 0.45, guard: 0.45, sweep: 0.7, style: 'River reader — rides the furrows you leave' },
-  { id: 'badger', name: 'Bram Badger', rink: 'Burrow End', crest: 'BADGER', color: '#e4572e', accuracy: 19, nerve: 0.8, guard: 0.2, sweep: 0.55, style: 'Take-out hammer — if it sits, he hits it' },
-  { id: 'heron', name: 'Hester Heron', rink: 'Reedmarsh Sheet', crest: 'HERON', color: '#7bd88f', accuracy: 15, nerve: 0.4, guard: 0.7, sweep: 0.6, style: 'Guard wall — builds a fence, then freezes' },
-  { id: 'fox', name: 'Felix Foxglove', rink: 'Foxglove Hollow', crest: 'FOX', color: '#f28c28', accuracy: 14, nerve: 0.65, guard: 0.35, sweep: 0.8, style: 'Raise specialist — promotes his own guards' },
-  { id: 'lynx', name: 'Lena Lynx', rink: 'Pinefall Arena', crest: 'LYNX', color: '#b388ff', accuracy: 11, nerve: 0.55, guard: 0.5, sweep: 0.85, style: 'Freeze surgeon — rests stone on stone' },
-  { id: 'raven', name: 'Rook Ravenna', rink: 'Blackpine Hall', crest: 'RAVEN', color: '#90a4ae', accuracy: 8, nerve: 0.7, guard: 0.45, sweep: 0.9, style: 'Blank-end tactician — keeps the hammer, steals late' },
-  { id: 'bear', name: 'Bruno Bear', rink: 'Glacier Gate', crest: 'BEAR', color: '#ef5350', accuracy: 6, nerve: 0.85, guard: 0.3, sweep: 1.0, style: 'Champion — heavy weight, heavier sweeping' },
-  { id: 'mink', name: 'Mina Mink', rink: 'Sluicegate Club', crest: 'MINK', color: '#26a69a', accuracy: 17, nerve: 0.6, guard: 0.35, sweep: 0.95, style: 'Lane thief — sweeps your furrows wider' },
-  { id: 'goose', name: 'Greta Goose', rink: 'Honking Fen', crest: 'GOOSE', color: '#ffee58', accuracy: 13, nerve: 0.35, guard: 0.85, sweep: 0.65, style: 'Corner sentry — ticks every guard aside' },
-  { id: 'stoat', name: 'Sable Stoat', rink: 'Wintercoat Hall', crest: 'STOAT', color: '#8d6e63', accuracy: 9, nerve: 0.9, guard: 0.15, sweep: 0.9, style: 'Peel artist — clears the house, dares you' },
-  { id: 'yak', name: 'Yuki Yak', rink: 'Summit Ice House', crest: 'YAK', color: '#5c6bc0', accuracy: 4, nerve: 0.75, guard: 0.5, sweep: 1.05, style: 'Cup holder — reads five ends of ice' },
-  { id: 'vole', name: 'Vera Vole', rink: 'Cloverbank Rink', crest: 'VOLE', color: '#aed581', accuracy: 23, nerve: 0.3, guard: 0.65, sweep: 0.5, style: 'Gambit gambler — declares bold, spoils yours' },
-  { id: 'pika', name: 'Piotr Pika', rink: 'High Meadow Sheet', crest: 'PIKA', color: '#ffb74d', accuracy: 12, nerve: 0.55, guard: 0.4, sweep: 1.1, style: 'Sweep engine — carries stones home late' },
-  { id: 'lynx2', name: 'Sasha Sable', rink: 'Taiga Hollow', crest: 'SABLE', color: '#ba68c8', accuracy: 7, nerve: 0.62, guard: 0.58, sweep: 0.92, style: 'Sentinel keeper — guards what she plants' },
-  { id: 'ibex', name: 'Ivo Ibex', rink: 'Cragfall Arena', crest: 'IBEX', color: '#4db6ac', accuracy: 5, nerve: 0.82, guard: 0.28, sweep: 1.02, style: 'Wide-pull bully — drags the house uphill' },
+  { id: 'wren', name: 'Willa Wren', rink: 'Hedgerow Rink', crest: 'WREN', color: '#e8b13a', accuracy: 26, nerve: 0.25, guard: 0.55, sweep: 0.45, style: 'Draw artist — paints the button, rarely hits', form: 1 },
+  { id: 'otter', name: 'Odo Otter', rink: 'Millpond Curling Club', crest: 'OTTER', color: '#39c2d7', accuracy: 21, nerve: 0.45, guard: 0.45, sweep: 0.7, style: 'River reader — rides the furrows you leave', form: 2 },
+  { id: 'badger', name: 'Bram Badger', rink: 'Burrow End', crest: 'BADGER', color: '#e4572e', accuracy: 19, nerve: 0.8, guard: 0.2, sweep: 0.55, style: 'Take-out hammer — if it sits, he hits it', form: 0 },
+  { id: 'heron', name: 'Hester Heron', rink: 'Reedmarsh Sheet', crest: 'HERON', color: '#7bd88f', accuracy: 15, nerve: 0.4, guard: 0.7, sweep: 0.6, style: 'Guard wall — builds a fence, then freezes', form: 2 },
+  { id: 'fox', name: 'Felix Foxglove', rink: 'Foxglove Hollow', crest: 'FOX', color: '#f28c28', accuracy: 14, nerve: 0.65, guard: 0.35, sweep: 0.8, style: 'Raise specialist — promotes his own guards', form: 1 },
+  { id: 'lynx', name: 'Lena Lynx', rink: 'Pinefall Arena', crest: 'LYNX', color: '#b388ff', accuracy: 11, nerve: 0.55, guard: 0.5, sweep: 0.85, style: 'Freeze surgeon — rests stone on stone', form: 3 },
+  { id: 'raven', name: 'Rook Ravenna', rink: 'Blackpine Hall', crest: 'RAVEN', color: '#90a4ae', accuracy: 8, nerve: 0.7, guard: 0.45, sweep: 0.9, style: 'Blank-end tactician — keeps the hammer, steals late', form: 2 },
+  { id: 'bear', name: 'Bruno Bear', rink: 'Glacier Gate', crest: 'BEAR', color: '#ef5350', accuracy: 6, nerve: 0.85, guard: 0.3, sweep: 1.0, style: 'Champion — heavy weight, heavier sweeping', form: 3 },
+  { id: 'mink', name: 'Mina Mink', rink: 'Sluicegate Club', crest: 'MINK', color: '#26a69a', accuracy: 17, nerve: 0.6, guard: 0.35, sweep: 0.95, style: 'Lane thief — sweeps your furrows wider', form: 1 },
+  { id: 'goose', name: 'Greta Goose', rink: 'Honking Fen', crest: 'GOOSE', color: '#ffee58', accuracy: 13, nerve: 0.35, guard: 0.85, sweep: 0.65, style: 'Corner sentry — ticks every guard aside', form: 0 },
+  { id: 'stoat', name: 'Sable Stoat', rink: 'Wintercoat Hall', crest: 'STOAT', color: '#8d6e63', accuracy: 9, nerve: 0.9, guard: 0.15, sweep: 0.9, style: 'Peel artist — clears the house, dares you', form: 2 },
+  { id: 'yak', name: 'Yuki Yak', rink: 'Summit Ice House', crest: 'YAK', color: '#5c6bc0', accuracy: 4, nerve: 0.75, guard: 0.5, sweep: 1.05, style: 'Cup holder — reads five ends of ice', form: 4 },
+  { id: 'vole', name: 'Vera Vole', rink: 'Cloverbank Rink', crest: 'VOLE', color: '#aed581', accuracy: 23, nerve: 0.3, guard: 0.65, sweep: 0.5, style: 'Gambit gambler — declares bold, spoils yours', form: -1 },
+  { id: 'pika', name: 'Piotr Pika', rink: 'High Meadow Sheet', crest: 'PIKA', color: '#ffb74d', accuracy: 12, nerve: 0.55, guard: 0.4, sweep: 1.1, style: 'Sweep engine — carries stones home late', form: 1 },
+  { id: 'lynx2', name: 'Sasha Sable', rink: 'Taiga Hollow', crest: 'SABLE', color: '#ba68c8', accuracy: 7, nerve: 0.62, guard: 0.58, sweep: 0.92, style: 'Sentinel keeper — guards what she plants', form: 3 },
+  { id: 'ibex', name: 'Ivo Ibex', rink: 'Cragfall Arena', crest: 'IBEX', color: '#4db6ac', accuracy: 5, nerve: 0.82, guard: 0.28, sweep: 1.02, style: 'Wide-pull bully — drags the house uphill', form: 2 },
 ];
 
 // Ten named sheets. Ice is a real input to physics.js: speed scales friction,

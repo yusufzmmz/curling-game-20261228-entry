@@ -67,7 +67,7 @@ export function drawMenu(ctx, state) {
     }
     ctx.font = '900 19px system-ui, sans-serif';
     ctx.fillStyle = '#12304d';
-    ctx.fillText(skip.name, x + 64, y + 24);
+    ctx.fillText(`${skip.name}  ${skip.form > 0 ? '🔥+'.concat(skip.form) : skip.form < 0 ? '❄'.concat(skip.form) : ''}`, x + 64, y + 24);
     ctx.font = '600 12.5px system-ui, sans-serif';
     ctx.fillStyle = '#33526e';
     wrap(ctx, skip.style, x + 64, y + 40, 214, 14);

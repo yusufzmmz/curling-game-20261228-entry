@@ -110,9 +110,9 @@ export function chooseShot(skip, ctx) {
 
   // Delivery error: better skips miss by less. Aim is solved in main.js from
   // target + weight, so error lands on the target the way a real miss does.
-  plan.targetX += jitter(skip.accuracy, rng);
-  plan.targetY += jitter(skip.accuracy, rng);
-  plan.weight = Math.max(0.2, Math.min(1, plan.weight + jitter(skip.accuracy / 260, rng)));
+  plan.targetX += jitter(skip.accuracy * (1 - (skip.form || 0) * 0.06), rng);
+  plan.targetY += jitter(skip.accuracy * (1 - (skip.form || 0) * 0.06), rng);
+  plan.weight = Math.max(0.2, Math.min(1, plan.weight + jitter((skip.accuracy * (1 - (skip.form || 0) * 0.06)) / 260, rng)));
   plan.spin = plan.targetY >= SHEET.houseY ? 1 : -1;
   return plan;
 }
