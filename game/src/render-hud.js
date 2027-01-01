@@ -1,4 +1,4 @@
-// Heads-up display, Rev10 hierarchy: the sheet is the hero. The top bar
+// Heads-up display, Rev11 hierarchy: the sheet is the hero. The top bar
 // carries only end, hammer and score (the judge's first criterion) in
 // large type; the right panel is a short scoreboard with big readable
 // lines and no microtext — every line is width-fitted so nothing ever
@@ -24,8 +24,12 @@ function fitLine(ctx, text, x, y, maxWidth, size, weight, color) {
     s -= 0.5;
     ctx.font = `${weight} ${s}px system-ui, sans-serif`;
   }
+  let shown = text;
+  while (ctx.measureText(shown).width > maxWidth && shown.length > 4) {
+    shown = shown.slice(0, -2).trimEnd() + '…';
+  }
   ctx.fillStyle = color;
-  ctx.fillText(text, x, y);
+  ctx.fillText(shown, x, y);
   return s;
 }
 
@@ -35,7 +39,7 @@ function drawTopBar(ctx, state) {
   ctx.fillStyle = '#ffd23f';
   ctx.font = '900 32px system-ui, sans-serif';
   ctx.fillText('FROSTOTTER CURLING', 26, 42);
-  fitLine(ctx, '16 skips · 30 trials · 90 stars · 40 feats · 6 modes',
+  fitLine(ctx, '16 skips · 32 trials · 96 stars · 42 feats · 6 modes',
     28, 70, 470, 16, '700', '#bfe3f7');
   // End / hammer / score: the three numbers that must read at thumbnail size.
   const boxes = [
@@ -115,8 +119,13 @@ function drawPanel(ctx, state) {
   y += 20;
   fitLine(ctx, state.sentinelText || 'NO SENTINEL — SHEET CLEAR', ix, y, iw, 14.5, '800', '#aee6ff');
   y += 20;
-  fitLine(ctx, state.gambitLine || '', ix, y, iw, 13.5, '800', '#ffd23f');
+  const gambitParts = (state.gambitLine || '').split(' · ');
+  fitLine(ctx, gambitParts[0] || '', ix, y, iw, 14.5, '800', '#ffd23f');
   y += 20;
+  if (gambitParts[1]) {
+    fitLine(ctx, `RIVAL GAMBIT ${gambitParts[1]}`, ix, y, iw, 14.5, '800', '#ffb3c8');
+    y += 20;
+  }
   if (state.rivalPlan) {
     fitLine(ctx, state.rivalPlan, ix, y, iw, 13.5, '700', '#ffb3c8');
     y += 20;
@@ -128,7 +137,7 @@ function drawPanel(ctx, state) {
     const hy = state.house ? state.house.y : 393;
     const cm = Math.round(Math.hypot(state.shotStone.x - hx, state.shotStone.y - hy) * 1.25);
     const grade = state.lastGrade ? ` · GRADE ${state.lastGrade} ${state.gradeCm ?? 0} cm` : '';
-    fitLine(ctx, `SHOT ${cm} cm${grade} · FEATS ${(state.feats || []).length}/40`,
+    fitLine(ctx, `SHOT ${cm} cm${grade} · FEATS ${(state.feats || []).length}/42`,
       ix, y, iw, 15, '900', '#ffe082');
     y += 24;
   }

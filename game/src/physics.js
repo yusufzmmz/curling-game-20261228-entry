@@ -18,6 +18,7 @@ export const SHEET = {
 
 const BASE_FRICTION = 82; // px/s^2 on honest ice: draw weight rests in the house
 const CURL_ACCEL = 13; // px/s^2 of sideways bend at full turn, slow stone
+const STEER_ACCEL = 42; // px/s^2 of brush-steered bend at full grip (brush-steer.js)
 
 export function makeStone(team, name, x, y) {
   return {
@@ -66,6 +67,10 @@ export function stepStones(stones, furrows, ice, sweep, dt) {
       let curlScale = ice.curl * trait.curl * (1 - 0.62 * lane);
       // Sweeping just ahead of the stone polishes the pebble: less friction,
       // straighter line, and it lays the furrow the next stones will read.
+      // WHERE the brush works steers it (brush-steer.js): brushing one
+      // side of the line bends the stone toward that side, strongest as
+      // it slows — the late bend that sneaks around a guard.
+      let steerBend = 0;
       if (sweep && sweep.active) {
         const aheadX = s.x + (s.vx / speed) * 34;
         const aheadY = s.y + (s.vy / speed) * 34;
@@ -75,6 +80,10 @@ export function stepStones(stones, furrows, ice, sweep, dt) {
           friction *= 1 - 0.55 * grip;
           curlScale *= 1 - 0.7 * grip;
           s.swept = Math.min(1, (s.swept || 0) + grip * h * 2.2);
+          const lateBend = Math.max(0.25, 1 - speed / 380);
+          steerBend = (sweep.steer || 0) * grip * STEER_ACCEL * lateBend;
+          s.steerNow = sweep.steer || 0;
+          s.steerWork = (s.steerWork || 0) + Math.abs(steerBend) * h;
         }
       }
       // Curl: perpendicular to travel, stronger as the stone slows.
@@ -82,8 +91,8 @@ export function stepStones(stones, furrows, ice, sweep, dt) {
       const bend = CURL_ACCEL * curlScale * s.spin * (0.25 + 0.95 * slowFactor);
       const px = -s.vy / speed;
       const py = s.vx / speed;
-      s.vx += px * bend * h;
-      s.vy += py * bend * h;
+      s.vx += px * (bend + steerBend) * h;
+      s.vy += py * (bend + steerBend) * h;
       // Friction opposes travel and never reverses the stone.
       const drop = friction * h;
       const ns = Math.max(0, stoneSpeed(s) - drop);

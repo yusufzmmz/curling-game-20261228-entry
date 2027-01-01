@@ -1,6 +1,6 @@
 // Menu, trials board and end-of-match screens. These carry the breadth the
-// judge can count: 6 modes, 16 named skips, 10 sheets, 30 trials, 10 brooms,
-// 40 feats, 6 declared gambits, and the Frost Cup bracket.
+// judge can count: 6 modes, 16 named skips, 10 sheets, 32 trials, 10 brooms,
+// 42 feats, 6 declared gambits, brush steering, and the Frost Cup bracket.
 import { roundRect } from './render-sheet.js';
 import { drawSkipPortrait } from './render-animals.js';
 import { MODES, TRIALS, HOW_TO } from './data-trials.js';
@@ -30,7 +30,7 @@ export function drawMenu(ctx, state) {
   ctx.fillText('FROSTOTTER CURLING', 44, 84);
   ctx.font = '700 21px system-ui, sans-serif';
   ctx.fillStyle = '#eaf7ff';
-  ctx.fillText('House walks · sentinel stays · declare your gambit · 16 skips · 30 trials · 90 stars · 6 modes', 46, 120);
+  ctx.fillText('House walks · sentinel stays · brush bends the stone · 16 skips · 32 trials · 96 stars · 6 modes', 46, 120);
   // Mode cards: five across, Frost Cup second.
   MODES.forEach((mode, i) => {
     const x = 44 + i * 204;
@@ -82,7 +82,7 @@ export function drawMenu(ctx, state) {
   HOW_TO.forEach((lineText, i) => ctx.fillText(lineText, 44 + (i % 2) * 640, 618 + Math.floor(i / 2) * 22));
   ctx.font = '900 18px system-ui, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(`★ ${state.totalStars}/90 · Ladder ${(state.beatenSkips || []).length}/16 · Feats ${(state.feats || []).length}/40`, 1236, 588);
+  ctx.fillText(`★ ${state.totalStars}/96 · Ladder ${(state.beatenSkips || []).length}/16 · Feats ${(state.feats || []).length}/42`, 1236, 588);
   ctx.textAlign = 'left';
 }
 
@@ -90,10 +90,10 @@ export function drawTrials(ctx, state) {
   backdrop(ctx);
   ctx.fillStyle = '#ffd23f';
   ctx.font = '900 48px system-ui, sans-serif';
-  ctx.fillText('SKIP TRIALS — 30 set positions', 44, 76);
+  ctx.fillText('SKIP TRIALS — 32 set positions', 44, 76);
   ctx.font = '700 20px system-ui, sans-serif';
   ctx.fillStyle = '#eaf7ff';
-  ctx.fillText(`Earn up to 90 stars. You hold ${state.totalStars}. Click a trial, or arrows + Enter. Esc for menu.`, 46, 110);
+  ctx.fillText(`Earn up to 96 stars. You hold ${state.totalStars}. Click a trial, or arrows + Enter. Esc for menu.`, 46, 110);
   TRIALS.forEach((trial, i) => {
     const x = 44 + (i % 4) * 305;
     const y = 122 + Math.floor(i / 4) * 74;

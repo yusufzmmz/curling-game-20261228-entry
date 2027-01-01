@@ -6,6 +6,7 @@ import { SHEET } from './physics.js';
 import { drawSweeper, drawSkipPortrait } from './render-animals.js';
 import { braidKnots } from './sheet-memory.js';
 import { fromBirthplaceMetres } from './house-walk.js';
+import { steerLabel, drawBendArrow } from './brush-steer.js';
 
 export const TEAM_STYLE = {
   you: { main: '#ffd23f', dark: '#b8860b', label: 'YOU' },
@@ -53,6 +54,9 @@ export function drawSheet(ctx, state) {
   drawTrails(ctx, state.stones);
   if (state.aim && state.phase === 'aim') drawAim(ctx, state);
   if (state.phase === 'sliding' && state.activeStone) drawSlideLine(ctx, state);
+  if (state.phase === 'sliding' && state.activeStone && state.brush && state.brush.active) {
+    drawBendArrow(ctx, state.activeStone, state.brush.steer || 0);
+  }
   for (const stone of state.stones) if (!stone.removed) drawStone(ctx, stone, state);
   drawImpacts(ctx, state.effects || []);
   drawSkipAtHouse(ctx, state);
@@ -176,9 +180,10 @@ function drawPullPreview(ctx, state) {
   ctx.lineTo(x2 + Math.cos(ang - 2.55) * 20, y2 + Math.sin(ang - 2.55) * 20);
   ctx.closePath();
   ctx.fill();
-  const text = `SCORE → PULLS ${pull.metres.toFixed(1)} m ${pull.compass}`;
+  const compassWord = { E: 'EAST', SE: 'SOUTH-EAST', S: 'SOUTH', SW: 'SOUTH-WEST', W: 'WEST', NW: 'NORTH-WEST', N: 'NORTH', NE: 'NORTH-EAST' }[pull.compass] || pull.compass;
+  const text = `SCORE → PULLS ${pull.metres.toFixed(1)} m ${compassWord}`;
   ctx.font = '900 16px system-ui, sans-serif';
-  const w = ctx.measureText(text).width + 28;
+  const w = ctx.measureText(text).width + 44;
   const px = Math.max(64, Math.min(936 - w, x2 - w / 2));
   const py = Math.max(140, Math.min(600, y2 + 26));
   ctx.fillStyle = 'rgba(255,210,63,0.95)';
@@ -310,8 +315,8 @@ function drawBoards(ctx, state) {
     ctx.fillText(text, x, SHEET.top - 8);
   }
   ctx.fillStyle = 'rgba(174,230,255,0.9)';
-  ctx.fillText('16 SKIPS · 30 TRIALS · 90 STARS · 40 FEATS · 6 GAMBITS', 60, SHEET.bottom + 18);
-  ctx.fillText('SENTINEL STAYS · BLANK FREEZES THE HOUSE', 560, SHEET.bottom + 18);
+  ctx.font = '900 15px system-ui, sans-serif';
+  ctx.fillText('SENTINEL STAYS · BRUSH BENDS THE STONE', 540, SHEET.bottom + 17);
 }
 
 // While a stone slides: dotted line of travel to the called target, so the
@@ -330,17 +335,19 @@ function drawSlideLine(ctx, state) {
   const speed = Math.hypot(s.vx, s.vy);
   const gx = Math.min(560, Math.max(64, s.x - 196));
   const gy = Math.max(196, s.y - 104);
-  ctx.fillStyle = 'rgba(8,28,48,0.88)';
-  roundRect(ctx, gx, gy, 184, 50, 10);
-  ctx.fill();
   ctx.font = '900 15px system-ui, sans-serif';
+  const wText = `WEIGHT ${Math.round(speed / 5)} · ${s.spin > 0 ? 'IN-TURN' : 'OUT-TURN'}`;
+  const chipW = Math.max(184, ctx.measureText(wText).width + 24);
+  ctx.fillStyle = 'rgba(8,28,48,0.88)';
+  roundRect(ctx, gx, gy, chipW, 50, 10);
+  ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(`WEIGHT ${Math.round(speed / 5)} · ${s.spin > 0 ? 'IN-TURN' : 'OUT-TURN'}`, gx + 12, gy + 21);
+  ctx.fillText(wText, gx + 12, gy + 21);
   ctx.fillStyle = 'rgba(255,255,255,0.2)';
-  roundRect(ctx, gx + 12, gy + 30, 172, 10, 5);
+  roundRect(ctx, gx + 12, gy + 30, chipW - 24, 10, 5);
   ctx.fill();
   ctx.fillStyle = '#ffb703';
-  roundRect(ctx, gx + 12, gy + 30, Math.min(172, speed / 3), 10, 5);
+  roundRect(ctx, gx + 12, gy + 30, Math.min(chipW - 24, speed / 3), 10, 5);
   ctx.fill();
 }
 
@@ -377,10 +384,10 @@ function drawAim(ctx, state) {
   ctx.arc(aim.ghostX, aim.ghostY, SHEET.stoneR, 0, Math.PI * 2);
   ctx.stroke();
   ctx.font = '900 15px system-ui, sans-serif';
-  const label = `${aim.callName} · weight ${Math.round(aim.weight * 100)} · ${aim.spin > 0 ? 'in-turn' : 'out-turn'}`;
+  const label = `${aim.callName} · weight ${Math.round(aim.weight * 100)} · ${aim.spin > 0 ? 'in-turn' : 'out-turn'} · rests ${aim.restZone || 'HOUSE'}`;
   const lw = ctx.measureText(label).width + 24;
-  const lx = Math.max(64, Math.min(936 - lw, aim.ghostX - lw - 46));
-  const ly = Math.max(196, aim.ghostY - 88);
+  const lx = Math.max(64, Math.min(360, aim.ghostX - lw - 46));
+  const ly = Math.max(196, Math.min(300, aim.ghostY - 150));
   ctx.fillStyle = 'rgba(8,28,48,0.9)';
   roundRect(ctx, lx, ly, lw, 32, 9);
   ctx.fill();
@@ -545,7 +552,7 @@ function drawBrush(ctx, brush) {
   ctx.restore();
   if (brush.active) {
     ctx.font = '900 22px system-ui, sans-serif';
-    const text = 'SWEEP! +carry';
+    const text = steerLabel(brush.steer || 0);
     const w = ctx.measureText(text).width + 26;
     const x = Math.max(64, Math.min(380, brush.x - 250));
     const y = Math.min(584, brush.y + 104);

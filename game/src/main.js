@@ -17,6 +17,7 @@ import { GAMBITS, gambitById, rivalGambit, gambitWon, gambitLine } from './gambi
 import { gradeShot, gradeLine } from './shot-grade.js';
 import { startRecording, recordPoint, drawReplay } from './replay.js';
 import { drawSheet } from './render-sheet.js';
+import { steerFromBrush } from './brush-steer.js';
 import { drawHud } from './render-hud.js';
 import { drawMenu, drawTrials, drawMatchEnd } from './render-screens.js';
 import { SHOT_SETUPS } from './shots.js';
@@ -58,7 +59,7 @@ const state = {
   cup: false, cupStage: 0, cupNext: false, foeAliveAtDeliver: 0, tracer: null,
   gambitYou: 'two-or-bust', gambitFoe: 'wide-pull', gambitStreak: 0, gambitsWon: 0,
   gradeCm: 0, gradeStreak: 0, callTarget: null, sentinelTeamAtEndStart: null,
-  replay: null, replayOn: false,
+  replay: null, replayOn: false, steerKeys: {},
 };
 
 // Award a named feat once, from the real event that earns it.
@@ -269,8 +270,12 @@ function currentAim() {
   const target = targetForCall();
   const nextName = (state.turn === 'you' ? state.rackYou : state.rackFoe)[0];
   const ghost = predictStop(SHEET.hackX, SHEET.centreY, state.aimAngle, state.weight, state.spin, state.furrows, ice(), traitOf(nextName));
+  const restCm = Math.round(Math.hypot(ghost.x - state.house.x, ghost.y - state.house.y) * 1.25);
+  const restZone = ghost.x < SHEET.hogX ? 'SHORT OF HOG'
+    : restCm <= 30 ? 'BUTTON' : restCm <= 90 ? '4-FOOT' : restCm <= 183 ? 'HOUSE'
+    : ghost.x < state.house.x - 146 ? 'GUARD ZONE' : 'THROUGH';
   return {
-    callName: call().name, weight: state.weight, spin: state.spin,
+    callName: call().name, weight: state.weight, spin: state.spin, restZone,
     ghostX: ghost.x, ghostY: ghost.y, ghostPath: ghost.path,
     targetX: target.x, targetY: target.y,
   };
@@ -399,6 +404,8 @@ function onStonesRest() {
       && Math.hypot(f.x - stone.x, f.y - stone.y) < 70);
     if (sitNow && sitNow.team === 'you' && laneNear('you', true)) awardFeat('lane-rider');
     if (laneNear('you', false) && laneNear('foe', false)) awardFeat('braid');
+    if ((stone.steerWork || 0) > 6) awardFeat('brush-bend');
+    if ((stone.steerWork || 0) > 6 && sitNow && sitNow.team === 'you') awardFeat('steer-snipe');
   }
   state.activeStone = null;
   state.brush.visible = false;
@@ -513,7 +520,7 @@ function finishMatch() {
   state.endLine = tied
     ? 'Honours shared on the sheet. One more end would settle it — press Enter for a rematch.'
     : youWon
-      ? `You walked the house ${walkedMetres(state.house).toFixed(1)} m and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/16 skips beaten. Feats ${state.feats.length}/40. Gambits won ${state.gambitsWon}.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
+      ? `You walked the house ${walkedMetres(state.house).toFixed(1)} m and closed with the hammer. Hammer efficiency ${hammerEfficiency(state.stats)}, ${state.stats.steals} steal(s), ${state.stats.blanks} blank(s). Club ladder: ${ladder}/16 skips beaten. Feats ${state.feats.length}/${FEATS.length}. Gambits won ${state.gambitsWon}.${state.cupNext ? ` Enter for the ${CUP_ROUNDS[state.cupStage + 1].name}.` : ''}`
       : `${state.foeName} (${skip().style}) took the key ends and dragged the house onto pink ice. Score wide to pull it back your way — or blank to freeze it.`;
   state.screen = 'matchEnd';
 }
@@ -597,7 +604,11 @@ function update(dt) {
       state.brush.active = true;
       state.brush.x = state.mouse.x;
       state.brush.y = state.mouse.y;
-      sweep = { active: true, x: state.mouse.x, y: state.mouse.y, power: broom().power };
+      let steer = steerFromBrush(state.activeStone, state.mouse.x, state.mouse.y);
+      if (state.steerKeys.left) steer = -1;
+      if (state.steerKeys.right) steer = 1;
+      state.brush.steer = steer;
+      sweep = { active: true, x: state.mouse.x, y: state.mouse.y, power: broom().power, steer };
       layFurrow(state.mouse.x, state.mouse.y);
       if (Math.random() < 0.12) swish();
     } else if (aiSweeping && state.activeStone) {
@@ -607,7 +618,9 @@ function update(dt) {
       state.brush.active = true;
       state.brush.x = s.x + (s.vx / sp) * 44;
       state.brush.y = s.y + (s.vy / sp) * 44;
-      sweep = { active: true, x: state.brush.x, y: state.brush.y, power: skip().sweep };
+      const aiSteer = Math.max(-0.7, Math.min(0.7, (state.house.y - s.y) / 160));
+      state.brush.steer = aiSteer;
+      sweep = { active: true, x: state.brush.x, y: state.brush.y, power: skip().sweep, steer: aiSteer };
       layFurrow(state.brush.x, state.brush.y);
     } else {
       state.brush.active = false;
@@ -695,7 +708,7 @@ function drawInner() {
     shotCalls: SHOT_CALLS,
     forecast: forecastEnd(state),
     controlsLine: state.phase === 'sliding'
-      ? 'Hold SPACE / mouse to SWEEP — score and the house walks to your stone'
+      ? 'Hold SPACE / mouse to SWEEP — brush one side (or A/D) to BEND the stone'
       : 'Mouse aim · W/S weight · Q/E turn · Z/X granite · G gambit · 1-9 call · Click deliver',
     broomLine: `${broom().name} · ${ice().name} ice`,
     gambitLine: gambitLine(state.gambitYou, state.gambitFoe, state.foeShort, state.gambitStreak),
@@ -772,6 +785,8 @@ function startMode(i) {
 window.addEventListener('keydown', (ev) => {
   initAudio();
   const k = ev.key.toLowerCase();
+  if (k === 'a' || k === 'arrowleft') state.steerKeys.left = true;
+  if (k === 'd' || k === 'arrowright') state.steerKeys.right = true;
   if (k === ' ') {
     ev.preventDefault();
     if (state.screen === 'play' && state.phase === 'aim' && (!vsAi() || state.turn === 'you')) humanDeliver();
@@ -848,6 +863,9 @@ window.addEventListener('keydown', (ev) => {
 });
 window.addEventListener('keyup', (ev) => {
   if (ev.key === ' ') state.sweepHeld = false;
+  const k = ev.key.toLowerCase();
+  if (k === 'a' || k === 'arrowleft') state.steerKeys.left = false;
+  if (k === 'd' || k === 'arrowright') state.steerKeys.right = false;
 });
 
 // Screenshot setups for the entry dossier (?shot=cover etc.).

@@ -257,7 +257,7 @@ export function setupTrialPlay(state) {
   state.sittingText = 'TRIAL SITTING 1';
   state.callout = 'SLAY THE SENTINEL!';
   state.rivalPlan = 'GOAL: REMOVE IT, FINISH SCORING';
-  state.statusLine = 'Trial 20 of 30 · 57/90 stars. Hit the sentinel dead centre.';
+  state.statusLine = 'Trial 20 of 32 · 57/96 stars. Hit the sentinel dead centre.';
   state.leftYou = 2;
   state.leftFoe = 0;
   state.frozen = true;
@@ -299,7 +299,7 @@ export function setupSteal(state) {
   state.stones.push(draw);
   state.activeStone = draw;
   state.shotStone = state.stones[0];
-  state.brush = { x: 506, y: 520, angle: 0.35, active: true, visible: true, phase: 2.6 };
+  state.brush = { x: 506, y: 520, angle: 0.35, active: true, visible: true, phase: 2.6, steer: -0.9 };
   state.furrows = [
     ...furrowLane([[200, 300], [340, 330], [480, 358], [620, 382], [740, 392]], 42, 'foe', 3),
     ...furrowLane([[220, 440], [350, 456], [480, 472], [580, 484], [625, 490]], 44, 'you'),
@@ -311,8 +311,8 @@ export function setupSteal(state) {
   state.resurfaces = 1;
   state.feats = [...BASE_FEATS, 'hammer-two', 'memory-five', 'no-way-back'];
   state.tracer = { peak: 244, travelled: 348, lastX: 430, lastY: 500 };
-  state.statusLine = 'End 8, no hammer, 6-6. Sweep in and steal it.';
-  state.callout = 'STEAL +2! 💥';
+  state.statusLine = 'End 8, no hammer, 6-6. Brush-steer it in and steal it.';
+  state.callout = 'BEND IT IN — STEAL +2! 💥';
   state.sittingText = 'YOU SITTING 2';
   state.leftYou = 0;
   state.leftFoe = 1;

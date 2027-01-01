@@ -1,4 +1,4 @@
-// Thirty structured trials. Each one seeds a real end position (stones listed
+// Thirty-two structured trials. Each one seeds a real end position (stones listed
 // as [team, x, y] in sheet pixels, house centre at 790,390) and a goal the
 // scorer in match.js can check after the player's stones come to rest.
 // stars: [one-star, two-star, three-star] thresholds on the goal metric.
@@ -33,12 +33,14 @@ export const TRIALS = [
   { id: 'sentinel-pair', name: 'Sentinel Pair', goal: 'Sentinel plus counter: score three', metric: 'score', sentinel: 0, stones: [['you', 788, 392], ['you', 828, 424], ['foe', 756, 356]], throws: 2, stars: [1, 2, 3] },
   { id: 'lane-crossing', name: 'Lane Crossing', goal: 'Ride the old lane in, finish shot', metric: 'closest', stones: [['foe', 806, 402], ['you', 690, 462]], throws: 2, stars: [80, 40, 16] },
   { id: 'cragfall-draw', name: 'Cragfall Draw', goal: 'Draw shot past two guards', metric: 'score', stones: [['foe', 662, 352], ['foe', 668, 438], ['foe', 806, 404]], throws: 2, stars: [1, 1, 2] },
+  { id: 'bend-around', name: 'Bend Around', goal: 'Brush-steer around the guard, finish shot', metric: 'closest', stones: [['foe', 664, 393], ['foe', 800, 402]], throws: 1, stars: [85, 42, 18] },
+  { id: 'hold-the-line', name: 'Hold the Line', goal: 'Brush-steer against the curl, stay shot', metric: 'closest', stones: [['foe', 792, 386], ['you', 700, 452]], throws: 1, stars: [80, 40, 16] },
 ];
 
 export const MODES = [
   { id: 'match', name: 'Championship', blurb: '8 ends vs a named skip.' },
   { id: 'cup', name: 'Frost Cup', blurb: 'Quarter, semi, final. Lose and out.' },
-  { id: 'trials', name: 'Skip Trials', blurb: '30 set positions. Earn up to 90 stars.' },
+  { id: 'trials', name: 'Skip Trials', blurb: '32 set positions. Earn up to 96 stars.' },
   { id: 'duel', name: 'Hot-seat Duel', blurb: 'Two humans, one sheet, 6 ends.' },
   { id: 'doubles', name: 'Mixed Doubles', blurb: '5 stones, pre-placed guard.' },
   { id: 'lab', name: 'Shot Lab', blurb: 'Practice weight and curl.' },
@@ -55,8 +57,9 @@ export const HOW_TO = [
   'Mouse aims the line. W/S or wheel sets weight. Q/E chooses in-turn or out-turn.',
   'Keys 1-9 call the shot: draw, guard, take-out, peel, freeze, raise, tick, corner, wick.',
   'Click or Space delivers. While your stone slides, hold Space (or mouse) and move',
-  'the brush to sweep: sweeping lays a GLIDE FURROW the sheet remembers.',
-  'Score an end and the HOUSE WALKS toward your shot stone — wide scores',
+  'the brush to sweep: WHERE you brush bends the stone (A/D steers hard),',
+  'and every sweep lays a GLIDE FURROW the sheet remembers. Score an end',
+  'and the HOUSE WALKS toward your shot stone — wide scores',
   'drag it farther, up to 7 m a match, and it never walks back. Blank to',
   'freeze it. The scoring stone STAYS as SENTINEL. Z/X granite, G declares',
   'your GAMBIT for the end: win it for a resurface charge and a streak.',
