@@ -63,42 +63,40 @@ export function setupCover(state) {
     [648, 478, 4, 'foe'], [690, 442, 5, 'you'],
   ]);
   state.stones = [
-    stoneAt('foe', 'Basalt', 706, 424, 0.4),
-    stoneAt('you', 'Ember', 652, 478, 1.1),
-    stoneAt('foe', 'Quill', 744, 488, 2.0),
-    stoneAt('you', 'Button', 628, 402, 0.2),
-    stoneAt('foe', 'Harbour', 556, 428, 1.5),
-    stoneAt('you', 'Lantern', 736, 384, 0.9),
+    stoneAt('foe', 'Basalt', 700, 438, 0.4),
+    stoneAt('you', 'Ember', 630, 502, 1.1),
+    stoneAt('foe', 'Quill', 768, 502, 2.0),
+    stoneAt('you', 'Button', 602, 390, 0.2),
+    stoneAt('foe', 'Harbour', 546, 350, 1.5),
+    stoneAt('you', 'Lantern', 774, 388, 0.9),
   ];
-  const shooter = stoneAt('you', 'Comet', 486, 428, 0.3);
+  const shooter = stoneAt('you', 'Comet', 516, 432, 0.3);
   shooter.moving = true;
   shooter.vx = 300;
   shooter.vy = 8;
   shooter.spin = 1;
   shooter.trail = [];
-  for (let i = 0; i < 26; i++) shooter.trail.push({ x: 486 - i * 13, y: 428 - i * 1.2 });
+  for (let i = 0; i < 26; i++) shooter.trail.push({ x: 516 - i * 13, y: 432 - i * 1.2 });
   state.stones.push(shooter);
   state.activeStone = shooter;
   state.phase = 'sliding';
   state.leftYou = 1;
   state.leftFoe = 0;
   state.furrows = [
-    // Ghost lane to the birthplace: a road to rings that are not there.
-    ...furrowLane([[190, 300], [320, 318], [450, 336], [570, 356], [680, 376], [760, 390]], 44, 'you', 4),
-    ...furrowLane([[190, 250], [320, 272], [450, 300], [570, 340], [660, 390], [720, 420]], 42, 'foe', 1),
-    ...furrowLane([[220, 340], [330, 352], [440, 368], [540, 392], [620, 414], [680, 430]], 42, 'foe'),
-    ...furrowLane([[200, 520], [310, 508], [420, 494], [520, 478], [600, 462], [660, 450]], 46, 'you'),
+    // One ghost lane to the birthplace, one fresh gold lane to the rings.
+    ...furrowLane([[200, 290], [340, 312], [480, 338], [620, 366], [740, 388]], 42, 'foe', 3),
+    ...furrowLane([[210, 530], [330, 512], [450, 494], [560, 472], [650, 452]], 44, 'you'),
   ];
   state.stones[0].sentinel = true;
-  state.sentinel = { team: 'foe', name: 'Basalt', x: 706, y: 424, angle: 0.4, plantedEnd: 5, heldEnds: 0 };
+  state.sentinel = { team: 'foe', name: 'Basalt', x: 700, y: 438, angle: 0.4, plantedEnd: 5, heldEnds: 0 };
   state.rackYou = ['Anvil', 'Button', 'Compass'];
   state.rackFoe = ['Summit', 'Tide'];
-  state.nextStoneLabel = 'NEXT: ANVIL · HEAVY HITTER';
+  state.nextStoneLabel = 'NEXT: ANVIL';
   state.sentinelText = '★ SENTINEL LYNX BASALT';
-  state.effects = [{ x: 690, y: 430, t: 0.12, force: 210 }];
+  state.effects = [{ x: 648, y: 418, t: 0.12, force: 210 }];
   state.hitChain = 1;
   state.resurfaces = 2;
-  state.brush = { x: 536, y: 442, angle: -0.25, active: true, visible: true, phase: 1.2 };
+  state.brush = { x: 566, y: 448, angle: -0.25, active: true, visible: true, phase: 1.2 };
   state.beatenSkips = ['wren', 'otter', 'badger', 'heron', 'fox', 'mink', 'goose'];
   state.feats = [...BASE_FEATS, 'hammer-two', 'memory-five', 'gambit-won', 'grade-s'];
   state.totalStars = 57;
@@ -110,14 +108,14 @@ export function setupCover(state) {
   state.gambitFoe = 'blank-bank';
   state.gambitStreak = 2;
   state.gambitsWon = 3;
-  state.rivalPlan = 'LYNX PLANS: GUARD THE SENTINEL, PULL NE';
-  state.statusLine = 'Hammer yours. Slay their sentinel, score wide, pull the house onto gold ice.';
-  state.callout = 'TAKE-OUT! 💥 GAMBIT: SLAY SENTINEL!';
+  state.rivalPlan = 'LYNX: GUARD SENTINEL, PULL NE';
+  state.statusLine = 'Hammer yours. Slay the sentinel, pull the house west.';
+  state.callout = 'TAKE-OUT! 💥';
   state.calloutT = 2;
   state.sittingText = 'RIVAL SITTING 1';
   state.callId = 'takeout';
   state.shotStone = state.stones[0];
-  state.replayOn = true;
+  state.replayOn = false;
   state.replay = { peak: 318, points: shooter.trail.slice().reverse().map((p, i) => ({ x: p.x, y: p.y, speed: 318 - i * 7 })) };
   state.frozen = true;
 }
@@ -174,26 +172,25 @@ export function setupCup(state) {
     stoneAt('foe', 'Harbour', 548, 380, 1.5),
     stoneAt('you', 'Lantern', 700, 452, 0.9),
   ];
-  const shooter = stoneAt('you', 'Comet', 470, 404, 0.3);
+  const shooter = stoneAt('you', 'Comet', 500, 404, 0.3);
   shooter.moving = true;
   shooter.vx = 280;
   shooter.vy = -6;
   shooter.spin = -1;
   shooter.trail = [];
-  for (let i = 0; i < 26; i++) shooter.trail.push({ x: 470 - i * 13, y: 404 + i * 0.8 });
+  for (let i = 0; i < 26; i++) shooter.trail.push({ x: 500 - i * 13, y: 404 + i * 0.8 });
   state.stones.push(shooter);
   state.activeStone = shooter;
   state.shotStone = state.stones[0];
   state.furrows = [
-    ...furrowLane([[190, 310], [320, 330], [450, 350], [570, 368], [680, 384], [760, 392]], 44, 'you', 3),
-    ...furrowLane([[200, 470], [320, 458], [440, 444], [550, 428], [630, 412]], 42, 'foe', 1),
-    ...furrowLane([[220, 360], [340, 366], [460, 376], [560, 386], [640, 394]], 46, 'you'),
+    ...furrowLane([[200, 300], [340, 326], [480, 352], [620, 376], [730, 390]], 42, 'you', 3),
+    ...furrowLane([[210, 490], [340, 468], [470, 444], [580, 424], [650, 408]], 44, 'foe'),
   ];
   state.stones[0].sentinel = true;
   state.sentinel = { team: 'you', name: 'Ember', x: 650, y: 376, angle: 1.1, plantedEnd: 6, heldEnds: 0 };
   state.sentinelText = '★ SENTINEL YOURS EMBER';
   state.effects = [{ x: 664, y: 390, t: 0.1, force: 170 }];
-  state.brush = { x: 520, y: 418, angle: 0.2, active: true, visible: true, phase: 0.7 };
+  state.brush = { x: 550, y: 420, angle: 0.2, active: true, visible: true, phase: 0.7 };
   state.tracer = { peak: 296, travelled: 386, lastX: 470, lastY: 404 };
   state.foeName = 'Yuki Yak';
   state.foeShort = 'YAK';
@@ -203,10 +200,10 @@ export function setupCup(state) {
   state.sheetIndex = 6;
   state.broomIndex = 7;
   state.callId = 'raise';
-  state.callout = 'DOUBLE HIT! 💥 RAISE FOR TWO!';
+  state.callout = 'DOUBLE HIT! 💥';
   state.sittingText = 'YOU SITTING 1';
-  state.rivalPlan = 'YAK PLANS: PEEL, THEN PULL IT EAST';
-  state.statusLine = 'Cup final, end 7. Your sentinel Ember stands; raise for two and drag it west.';
+  state.rivalPlan = 'YAK: PEEL, THEN PULL EAST';
+  state.statusLine = 'Cup final. Your sentinel stands — raise for two, drag the house west.';
   state.leftYou = 1;
   state.leftFoe = 1;
   state.frozen = true;
@@ -248,8 +245,7 @@ export function setupTrialPlay(state) {
   state.spin = 1;
   state.aimAngle = 0.13;
   state.furrows = [
-    ...furrowLane([[200, 300], [330, 322], [460, 348], [580, 380], [680, 408]], 44, 'foe', 1),
-    ...furrowLane([[210, 520], [330, 508], [450, 496], [560, 486], [630, 480]], 46, 'you'),
+    ...furrowLane([[210, 520], [340, 502], [470, 484], [580, 468], [650, 458]], 44, 'you'),
   ];
   state.brush = { x: 610, y: 400, angle: -0.2, active: false, visible: false, phase: 1.9 };
   state.tracer = null;
@@ -259,9 +255,9 @@ export function setupTrialPlay(state) {
   state.foeId = '';
   state.modeLabel = 'TRIAL: SLAY THE SENTINEL';
   state.sittingText = 'TRIAL SITTING 1';
-  state.callout = 'SLAY THE SENTINEL! 💥';
-  state.rivalPlan = 'GOAL: REMOVE SENTINEL, FINISH SCORING';
-  state.statusLine = 'Trial 20 of 30. 57/90 stars. Pick Anvil (Z/X), hit the sentinel dead centre.';
+  state.callout = 'SLAY THE SENTINEL!';
+  state.rivalPlan = 'GOAL: REMOVE IT, FINISH SCORING';
+  state.statusLine = 'Trial 20 of 30 · 57/90 stars. Hit the sentinel dead centre.';
   state.leftYou = 2;
   state.leftFoe = 0;
   state.frozen = true;
@@ -293,22 +289,20 @@ export function setupSteal(state) {
     stoneAt('foe', 'Harbour', 500, 470, 1.5),
     stoneAt('you', 'Lantern', 700, 520, 0.9),
   ];
-  const draw = stoneAt('you', 'Comet', 430, 500, 0.3);
+  const draw = stoneAt('you', 'Comet', 458, 514, 0.3);
   draw.moving = true;
   draw.vx = 170;
   draw.vy = -14;
   draw.spin = 1;
   draw.trail = [];
-  for (let i = 0; i < 24; i++) draw.trail.push({ x: 430 - i * 14, y: 500 + i * 1.8 });
+  for (let i = 0; i < 24; i++) draw.trail.push({ x: 458 - i * 14, y: 514 + i * 1.8 });
   state.stones.push(draw);
   state.activeStone = draw;
   state.shotStone = state.stones[0];
-  state.brush = { x: 478, y: 506, angle: 0.35, active: true, visible: true, phase: 2.6 };
+  state.brush = { x: 506, y: 520, angle: 0.35, active: true, visible: true, phase: 2.6 };
   state.furrows = [
-    ...furrowLane([[190, 300], [320, 322], [450, 344], [570, 366], [690, 386], [770, 394]], 42, 'foe', 3),
-    ...furrowLane([[190, 560], [320, 540], [450, 522], [560, 508], [620, 498]], 46, 'you', 2),
-    ...furrowLane([[220, 430], [340, 444], [460, 460], [550, 476], [610, 486]], 44, 'you'),
-    ...furrowLane([[230, 350], [350, 380], [470, 412], [570, 444], [640, 470]], 42, 'foe'),
+    ...furrowLane([[200, 300], [340, 330], [480, 358], [620, 382], [740, 392]], 42, 'foe', 3),
+    ...furrowLane([[220, 440], [350, 456], [480, 472], [580, 484], [625, 490]], 44, 'you'),
   ];
   state.stones[0].sentinel = true;
   state.sentinel = { team: 'you', name: 'Ember', x: 604, y: 468, angle: 1.1, plantedEnd: 7, heldEnds: 0 };
@@ -317,12 +311,12 @@ export function setupSteal(state) {
   state.resurfaces = 1;
   state.feats = [...BASE_FEATS, 'hammer-two', 'memory-five', 'no-way-back'];
   state.tracer = { peak: 244, travelled: 348, lastX: 430, lastY: 500 };
-  state.statusLine = 'End 8, no hammer, 6-6. Your sentinel holds — sweep in and steal it.';
-  state.callout = 'STEAL +2! 💥 SENTINEL HOLDS!';
+  state.statusLine = 'End 8, no hammer, 6-6. Sweep in and steal it.';
+  state.callout = 'STEAL +2! 💥';
   state.sittingText = 'YOU SITTING 2';
   state.leftYou = 0;
   state.leftFoe = 1;
-  state.rivalPlan = 'LYNX PLANS: HIT AND PULL IT EAST';
+  state.rivalPlan = 'LYNX: HIT AND PULL EAST';
   state.callId = 'draw';
   state.frozen = true;
 }

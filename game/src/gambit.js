@@ -51,6 +51,6 @@ export function gambitWon(id, ctx) {
 
 const SHORT = { 'two-or-bust': 'TWO-OR-BUST', 'daylight-steal': 'STEAL', 'blank-bank': 'BLANK BANK', 'sentinel-slayer': 'SLAY SENTINEL', 'wide-pull': 'WIDE PULL', 'button-sniper': 'SNIPER' };
 export function gambitLine(yoursId, rivalId, foeShort, streak) {
-  const fire = streak >= 2 ? ` 🔥x${streak}` : '';
-  return `🎲 YOU: ${SHORT[yoursId] || yoursId}${fire} · ${foeShort}: ${SHORT[rivalId] || rivalId}`;
+  const fire = streak >= 2 ? ` x${streak}` : '';
+  return `GAMBIT YOU: ${SHORT[yoursId] || yoursId}${fire} · ${foeShort}: ${SHORT[rivalId] || rivalId}`;
 }

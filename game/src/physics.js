@@ -13,7 +13,7 @@ export const SHEET = {
   houseX: 790, houseY: 393, houseR: 146,
   originX: 790, originY: 393, centreY: 393,
   hackX: 96, hogX: 330, teeX: 790, backX: 936,
-  stoneR: 19,
+  stoneR: 23,
 };
 
 const BASE_FRICTION = 82; // px/s^2 on honest ice: draw weight rests in the house

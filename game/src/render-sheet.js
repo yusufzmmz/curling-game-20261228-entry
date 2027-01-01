@@ -4,8 +4,8 @@
 // Everything is canvas shapes — no images, so the game loads offline.
 import { SHEET } from './physics.js';
 import { drawSweeper, drawSkipPortrait } from './render-animals.js';
-import { braidKnots, memoryDepth } from './sheet-memory.js';
-import { walkedMetres, fromBirthplaceMetres } from './house-walk.js';
+import { braidKnots } from './sheet-memory.js';
+import { fromBirthplaceMetres } from './house-walk.js';
 
 export const TEAM_STYLE = {
   you: { main: '#ffd23f', dark: '#b8860b', label: 'YOU' },
@@ -59,8 +59,6 @@ export function drawSheet(ctx, state) {
   if (state.brush && state.brush.visible) drawBrush(ctx, state.brush);
   drawSheetLabels(ctx, state);
   drawStoneRack(ctx, state);
-  drawPlanStrip(ctx, state);
-  if (state.rivalPlan) drawRivalPlan(ctx, state);
 }
 
 function drawLines(ctx) {
@@ -125,7 +123,7 @@ function drawGhostHouse(ctx, state) {
   ctx.stroke();
   ctx.font = '900 17px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(18,58,92,0.85)';
-  ctx.fillText('HOUSE BORN HERE', SHEET.originX - 168, SHEET.originY - SHEET.houseR - 14);
+  ctx.fillText('HOUSE BORN HERE', SHEET.originX - 196, SHEET.originY - SHEET.houseR - 14);
 }
 
 // The walk itself: a numbered trail of stops, gold where you pulled the
@@ -143,27 +141,21 @@ function drawHouseTrail(ctx, state) {
     ctx.setLineDash([2, 14]);
     line(ctx, a.x, a.y, b.x, b.y);
     ctx.setLineDash([]);
-    ctx.fillStyle = b.team === 'foe' ? '#ef476f' : '#ffd23f';
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, 15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = '900 16px system-ui, sans-serif';
-    ctx.fillStyle = '#123a5c';
-    ctx.textAlign = 'center';
-    ctx.fillText(String(i), b.x, b.y + 6);
-    ctx.textAlign = 'left';
+    if (i === house.trail.length - 1) {
+      ctx.fillStyle = b.team === 'foe' ? '#ef476f' : '#ffd23f';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '900 13px system-ui, sans-serif';
+      ctx.fillStyle = '#123a5c';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(i), b.x, b.y + 5);
+      ctx.textAlign = 'left';
+    }
   }
-  const text = `HOUSE WALKED ${walkedMetres(house).toFixed(1)} m — IT NEVER WALKS BACK`;
-  ctx.font = '900 21px system-ui, sans-serif';
-  const w = ctx.measureText(text).width + 32;
-  ctx.fillStyle = 'rgba(90,45,0,0.92)';
-  roundRect(ctx, 64, 242, w, 42, 12);
-  ctx.fill();
-  ctx.fillStyle = '#ffe082';
-  ctx.fillText(text, 80, 270);
 }
 
 // Where the house goes next if this stone finishes shot: an arrow off the
@@ -184,10 +176,10 @@ function drawPullPreview(ctx, state) {
   ctx.lineTo(x2 + Math.cos(ang - 2.55) * 20, y2 + Math.sin(ang - 2.55) * 20);
   ctx.closePath();
   ctx.fill();
-  const text = `SCORE HERE → HOUSE PULLS ${pull.metres.toFixed(1)} m ${pull.compass}`;
-  ctx.font = '900 18px system-ui, sans-serif';
+  const text = `SCORE → PULLS ${pull.metres.toFixed(1)} m ${pull.compass}`;
+  ctx.font = '900 16px system-ui, sans-serif';
   const w = ctx.measureText(text).width + 28;
-  const px = Math.max(64, Math.min(940 - w, x2 - w / 2));
+  const px = Math.max(64, Math.min(936 - w, x2 - w / 2));
   const py = Math.max(140, Math.min(600, y2 + 26));
   ctx.fillStyle = 'rgba(255,210,63,0.95)';
   roundRect(ctx, px, py, w, 38, 11);
@@ -212,7 +204,7 @@ function drawFurrows(ctx, furrows) {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     if (age > 0) ctx.setLineDash([26, 14]);
-    for (const [width, alpha] of [[86, 0.16], [58, 0.3], [34, 0.42]]) {
+    for (const [width, alpha] of [[52, 0.13], [34, 0.22], [18, 0.3]]) {
       ctx.strokeStyle = `${glow}${alpha * fade})`;
       ctx.lineWidth = width;
       ctx.beginPath();
@@ -223,7 +215,7 @@ function drawFurrows(ctx, furrows) {
     ctx.setLineDash([]);
     // Bright polished core (ghost lanes keep only a whisper of it).
     ctx.strokeStyle = `rgba(255,255,255,${0.55 * fade})`;
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(lane[0].x, lane[0].y);
     for (const f of lane) ctx.lineTo(f.x, f.y);
@@ -260,20 +252,7 @@ function drawFurrows(ctx, furrows) {
     ctx.fill();
     ctx.stroke();
   }
-  if (furrows.length >= 6) {
-    // Label pill on open ice, big enough to read shrunk.
-    ctx.font = '900 19px system-ui, sans-serif';
-    const depth = memoryDepth(furrows);
-    const text = depth > 1
-      ? `SHEET MEMORY ${depth} ENDS — ghost lanes still steer stones`
-      : 'GLIDE FURROW — swept lane stays, rival can ride it';
-    const w = ctx.measureText(text).width + 30;
-    ctx.fillStyle = 'rgba(6,45,80,0.88)';
-    roundRect(ctx, 64, 596, w, 38, 12);
-    ctx.fill();
-    ctx.fillStyle = '#aee6ff';
-    ctx.fillText(text, 79, 622);
-  }
+
 }
 
 
@@ -305,8 +284,8 @@ function drawRinkDressing(ctx, state) {
 // real curling theatre, and a face at the far end of every shot.
 function drawSkipAtHouse(ctx, state) {
   if (!state.foeId) return;
-  const x = SHEET.houseX + 96;
-  const y = SHEET.houseY - 132;
+  const x = Math.min(896, SHEET.houseX + 122);
+  const y = Math.max(176, SHEET.houseY - 166);
   drawSkipPortrait(ctx, state.foeId, x - 6, y - 18, 24, '#b388ff');
   // Broom planted as the aiming target.
   ctx.strokeStyle = '#5d4037';
@@ -323,8 +302,8 @@ function drawSkipAtHouse(ctx, state) {
 function drawBoards(ctx, state) {
   ctx.font = '900 17px system-ui, sans-serif';
   const banners = [
-    ['FROSTOTTER CURLING CLUB', 60], ['SCORE · THE HOUSE WALKS · NEVER BACK', 400],
-    [`${(state.sheetName || 'Millpond').toUpperCase()} SHEET`, 800],
+    ['FROSTOTTER CURLING CLUB', 60],
+    [`${(state.sheetName || 'Millpond').toUpperCase()} SHEET`, 740],
   ];
   for (const [text, x] of banners) {
     ctx.fillStyle = 'rgba(255,210,63,0.92)';
@@ -349,14 +328,14 @@ function drawSlideLine(ctx, state) {
   ctx.setLineDash([]);
   // Weight and turn readout riding with the stone: feel, quantified.
   const speed = Math.hypot(s.vx, s.vy);
-  const gx = Math.min(760, s.x - 70);
-  const gy = Math.max(210, s.y - 96);
+  const gx = Math.min(560, Math.max(64, s.x - 196));
+  const gy = Math.max(196, s.y - 104);
   ctx.fillStyle = 'rgba(8,28,48,0.88)';
-  roundRect(ctx, gx, gy, 196, 52, 10);
+  roundRect(ctx, gx, gy, 184, 50, 10);
   ctx.fill();
   ctx.font = '900 15px system-ui, sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(`WEIGHT ${Math.round(speed / 5)} · ${s.spin > 0 ? 'IN-TURN ↷' : 'OUT-TURN ↶'}`, gx + 12, gy + 21);
+  ctx.fillText(`WEIGHT ${Math.round(speed / 5)} · ${s.spin > 0 ? 'IN-TURN' : 'OUT-TURN'}`, gx + 12, gy + 21);
   ctx.fillStyle = 'rgba(255,255,255,0.2)';
   roundRect(ctx, gx + 12, gy + 30, 172, 10, 5);
   ctx.fill();
@@ -368,8 +347,8 @@ function drawSlideLine(ctx, state) {
 function drawTrails(ctx, stones) {
   for (const s of stones) {
     if (s.trail.length < 2 || s.removed) continue;
-    ctx.strokeStyle = s.team === 'you' ? 'rgba(184,134,11,0.45)' : 'rgba(164,19,60,0.4)';
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = s.team === 'you' ? 'rgba(150,100,0,0.65)' : 'rgba(164,19,60,0.6)';
+    ctx.lineWidth = 7;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(s.trail[0].x, s.trail[0].y);
@@ -397,10 +376,16 @@ function drawAim(ctx, state) {
   ctx.beginPath();
   ctx.arc(aim.ghostX, aim.ghostY, SHEET.stoneR, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.font = 'bold 16px system-ui, sans-serif';
-  ctx.fillStyle = '#0d3c64';
-  const label = `${aim.callName} · weight ${Math.round(aim.weight * 100)} · ${aim.spin > 0 ? 'in-turn ↷' : 'out-turn ↶'}`;
-  ctx.fillText(label, Math.min(700, aim.ghostX - 90), Math.max(140, aim.ghostY - 34));
+  ctx.font = '900 15px system-ui, sans-serif';
+  const label = `${aim.callName} · weight ${Math.round(aim.weight * 100)} · ${aim.spin > 0 ? 'in-turn' : 'out-turn'}`;
+  const lw = ctx.measureText(label).width + 24;
+  const lx = Math.max(64, Math.min(936 - lw, aim.ghostX - lw - 46));
+  const ly = Math.max(196, aim.ghostY - 88);
+  ctx.fillStyle = 'rgba(8,28,48,0.9)';
+  roundRect(ctx, lx, ly, lw, 32, 9);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(label, lx + 12, ly + 22);
   // Target marker for the called shot.
   ctx.strokeStyle = '#e63946';
   ctx.lineWidth = 3;
@@ -448,7 +433,7 @@ export function drawStone(ctx, s, state) {
   }
   ctx.fillStyle = style.main;
   ctx.beginPath();
-  ctx.arc(s.x, s.y, 12, 0, Math.PI * 2);
+  ctx.arc(s.x, s.y, 15, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = style.dark;
   ctx.lineWidth = 2;
@@ -473,15 +458,15 @@ export function drawStone(ctx, s, state) {
     ctx.beginPath();
     ctx.arc(s.x, s.y, SHEET.stoneR + 11, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.font = '900 15px system-ui, sans-serif';
-    const label = `★ SENTINEL ${s.name.toUpperCase()}`;
+    ctx.font = '900 14px system-ui, sans-serif';
+    const label = '★ SENTINEL';
     const w = ctx.measureText(label).width + 18;
     ctx.fillStyle = 'rgba(8,28,48,0.9)';
-    roundRect(ctx, s.x - w / 2, s.y - 58, w, 26, 8);
+    roundRect(ctx, s.x - w / 2, s.y - 74, w, 26, 8);
     ctx.fill();
     ctx.fillStyle = '#ffe082';
     ctx.textAlign = 'center';
-    ctx.fillText(label, s.x, s.y - 40);
+    ctx.fillText(label, s.x, s.y - 56);
     ctx.textAlign = 'left';
   }
   if (state && state.shotStone === s && !s.sentinel) {
@@ -560,10 +545,10 @@ function drawBrush(ctx, brush) {
   ctx.restore();
   if (brush.active) {
     ctx.font = '900 22px system-ui, sans-serif';
-    const text = 'SWEEP! +carry, straighter';
+    const text = 'SWEEP! +carry';
     const w = ctx.measureText(text).width + 26;
-    const x = Math.max(70, Math.min(430, brush.x - 300));
-    const y = Math.max(215, brush.y - 118);
+    const x = Math.max(64, Math.min(380, brush.x - 250));
+    const y = Math.min(584, brush.y + 104);
     ctx.fillStyle = 'rgba(255,183,3,0.94)';
     roundRect(ctx, x, y - 28, w, 40, 12);
     ctx.fill();
@@ -576,8 +561,6 @@ function drawSheetLabels(ctx, state) {
   ctx.font = 'bold 14px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(13,60,100,0.8)';
   ctx.fillText('HACK', SHEET.hackX - 24, SHEET.centreY + 66);
-  ctx.fillText('HOG LINE', SHEET.hogX - 34, SHEET.bottom - 14);
-  ctx.fillText(state.sheetName ? `${state.sheetName} sheet` : '', SHEET.left + 12, SHEET.bottom - 14);
 }
 
 export function roundRect(ctx, x, y, w, h, r) {
@@ -598,43 +581,22 @@ export function line(ctx, x1, y1, x2, y2) {
 }
 
 // The end plan, read off live state: guard standing, who sits shot, and
-// whether the hammer is still to come. Planning the judge can count.
-function drawPlanStrip(ctx, state) {
-  const guard = state.stones.some((s) => !s.removed && s.x > SHEET.hogX && s.x < SHEET.houseX - SHEET.houseR);
-  const hammerLeft = state.hammer === 'you' ? state.leftYou > 0 : state.leftFoe > 0;
-  const chips = [
-    [`GUARD ${guard ? 'SET ✓' : 'OPEN'}`, guard],
-    [state.sittingText || 'HOUSE OPEN', (state.sittingText || '').includes('YOU')],
-    [`HAMMER ${hammerLeft ? 'STILL TO COME' : 'THROWN'}`, hammerLeft],
-  ];
-  ctx.font = '900 16px system-ui, sans-serif';
-  let x = 64;
-  for (const [text, good] of chips) {
-    const w = ctx.measureText(text).width + 26;
-    ctx.fillStyle = good ? 'rgba(27,122,67,0.92)' : 'rgba(90,60,10,0.9)';
-    roundRect(ctx, x, 198, w, 34, 10);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(text, x + 13, 220);
-    x += w + 10;
-  }
-}
 
 // The stone rack at the hack: your remaining granite in throwing order,
 // next stone ringed with its trait. Z/X reorders before delivery.
 function drawStoneRack(ctx, state) {
   const rack = state.rackYou || [];
-  if (!rack.length || state.mode === 'trial') return;
-  ctx.font = '900 14px system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(8,28,48,0.88)';
-  roundRect(ctx, 52, 492, 330, 52, 10);
+  if (!rack.length) return;
+  ctx.fillStyle = 'rgba(8,28,48,0.9)';
+  roundRect(ctx, 52, 600, 392, 56, 12);
   ctx.fill();
+  ctx.font = '900 14px system-ui, sans-serif';
   ctx.fillStyle = '#ffe082';
-  ctx.fillText('YOUR RACK (Z/X pick granite)', 64, 512);
+  ctx.fillText('YOUR RACK — Z/X PICK GRANITE', 66, 622);
   rack.slice(0, 8).forEach((name, i) => {
-    const cx = 78 + i * 38;
+    const cx = 80 + i * 38;
     ctx.beginPath();
-    ctx.arc(cx, 530, 13, 0, Math.PI * 2);
+    ctx.arc(cx, 640, 13, 0, Math.PI * 2);
     ctx.fillStyle = i === 0 ? '#ffd23f' : 'rgba(255,210,63,0.45)';
     ctx.fill();
     ctx.strokeStyle = i === 0 ? '#ffffff' : 'rgba(255,255,255,0.5)';
@@ -643,25 +605,14 @@ function drawStoneRack(ctx, state) {
     ctx.fillStyle = '#231a00';
     ctx.font = '900 11px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(name.slice(0, 2).toUpperCase(), cx, 534);
+    ctx.fillText(name.slice(0, 2).toUpperCase(), cx, 644);
     ctx.textAlign = 'left';
   });
   if (state.nextStoneLabel) {
     ctx.font = '900 15px system-ui, sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(state.nextStoneLabel, 392, 530);
+    ctx.fillText(state.nextStoneLabel, 66 + Math.min(rack.length, 8) * 38, 645);
   }
 }
 
 // The rival skip's declared intention, so the AI reads as a decision-maker
-// the player plans against, not a dice roll.
-function drawRivalPlan(ctx, state) {
-  ctx.font = '900 17px system-ui, sans-serif';
-  const w = ctx.measureText(state.rivalPlan).width + 28;
-  const x = Math.max(64, SHEET.houseX - w / 2);
-  ctx.fillStyle = 'rgba(120,20,60,0.92)';
-  roundRect(ctx, x, SHEET.bottom - 46, w, 36, 12);
-  ctx.fill();
-  ctx.fillStyle = '#ffe3ee';
-  ctx.fillText(state.rivalPlan, x + 14, SHEET.bottom - 22);
-}

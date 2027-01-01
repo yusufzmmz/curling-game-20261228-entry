@@ -695,7 +695,7 @@ function drawInner() {
     shotCalls: SHOT_CALLS,
     forecast: forecastEnd(state),
     controlsLine: state.phase === 'sliding'
-      ? 'Hold SPACE / mouse + move brush to SWEEP — score, and the house walks toward your stone'
+      ? 'Hold SPACE / mouse to SWEEP — score and the house walks to your stone'
       : 'Mouse aim · W/S weight · Q/E turn · Z/X granite · G gambit · 1-9 call · Click deliver',
     broomLine: `${broom().name} · ${ice().name} ice`,
     gambitLine: gambitLine(state.gambitYou, state.gambitFoe, state.foeShort, state.gambitStreak),
